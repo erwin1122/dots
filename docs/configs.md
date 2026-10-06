@@ -81,6 +81,13 @@ ordinary OpenCode subcommands remain usable outside tmux. tmux's optional
 OpenRig resurrection hooks are enabled only when its local filter exists.
 Neovim includes the local Quickfix mappings, Obsession session plugin, and
 the Neovim 0.12 Treesitter compatibility module.
+Cursor shape is explicitly configured: a thin vertical bar in Insert mode and
+a block in all other modes.
+Herdr uses `ui.host_cursor = "native"` so application cursor shapes remain
+visible. Its default cell-drawn cursor on WSL otherwise appears as a block even
+when Neovim requests a vertical bar. Native cursors may occasionally flicker
+during redraws. Apply this setting to an existing session with
+`herdr server reload-config`; pane processes keep running.
 
 ### Herdr pane navigation
 

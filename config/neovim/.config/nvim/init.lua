@@ -8,6 +8,7 @@ vim.o.number = true
 vim.o.relativenumber = true
 vim.o.mouse = 'a'
 vim.o.showmode = false
+vim.opt.guicursor = 'a:block,i:ver25'
 
 vim.schedule(function()
   vim.o.clipboard = 'unnamedplus'

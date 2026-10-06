@@ -62,6 +62,8 @@ command = "vim-herdr-navigation.right"
 description = "navigate right (vim/herdr)"
 
 [ui]
+# Preserve application cursor shapes; WSL's drawn cursor is always a full cell.
+host_cursor = "native"
 status_indicators = "symbols"
 
 tab_bar_position = "bottom"
