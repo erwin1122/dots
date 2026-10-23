@@ -134,6 +134,22 @@ New plugin files are deployed by the configuration playbook described above.
 Lazy installs Neogit when missing; other plugin versions are not updated by this
 configuration change.
 
+### omp live subagent display
+
+omp's active user settings are in `~/.omp/agent/config.yml`, not
+`~/.omp/config.yml`. The active file is currently machine-local rather than
+deployed by this repository. To show every live internal subagent above the
+editor, including its current or most recent tool activity, merge:
+
+```yaml
+display:
+  pinnedAgents: full
+  subagentLivePreview: true
+```
+
+This is a pinned list in the main pane, not a separate Agent Hub or a sidebar.
+It does not create additional omp sessions or require Collab.
+
 ### Herdr pane navigation
 
 `Ctrl+a` is the prefix. After it, `n` creates a new tab, `Shift+n` creates a
