@@ -182,3 +182,11 @@ end
 function oc
     opencode $argv
 end
+
+# Rename Herdr tabs immediately when commands start and finish.
+for hook in "$HOME"/.config/herdr/plugins/github/herdr-automatic-rename-*/shell/hook.fish
+    if test -r "$hook"
+        source "$hook"
+        break
+    end
+end

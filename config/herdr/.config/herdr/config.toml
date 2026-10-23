@@ -5,6 +5,13 @@ onboarding = false
 # split_horizontal = new pane below (tmux "h" -> split-window -v)
 # split_vertical   = new pane right (tmux "v" -> split-window -h)
 prefix = "ctrl+a"
+open_worktree = "prefix+w"
+new_worktree = "prefix+shift+w"
+rename_tab = "prefix+t"
+rename_workspace = "prefix+shift+t"
+new_tab = "prefix+n"
+next_tab = "prefix+c"
+new_workspace = "prefix+shift+n"
 split_horizontal = "prefix+h"
 split_vertical = "prefix+v"
 
@@ -19,8 +26,8 @@ focus_pane_right = "prefix+alt+l"
 close_pane = "prefix+q"
 detach = "prefix+d"
 
-# last focused pane (global back-and-forth)
-last_pane = "prefix+l"
+# Separate tab/workspace history is handled by focus-history actions below.
+last_pane = ""
 
 # tab opens the space/session list; space opens the goto picker
 workspace_picker = "prefix+tab"
@@ -61,12 +68,39 @@ type = "plugin_action"
 command = "vim-herdr-navigation.right"
 description = "navigate right (vim/herdr)"
 
+[[keys.command]]
+key = "prefix+l"
+type = "plugin_action"
+command = "focus-history.last-tab"
+description = "switch to last tab in this workspace"
+
+[[keys.command]]
+key = "prefix+shift+l"
+type = "plugin_action"
+command = "focus-history.last-workspace"
+description = "switch to last workspace"
+
 [ui]
+prompt_new_tab_name = false
 # Preserve application cursor shapes; WSL's drawn cursor is always a full cell.
 host_cursor = "native"
 status_indicators = "symbols"
 
 tab_bar_position = "bottom"
 
+[ui.sidebar.agents]
+# Base names from focus-history; history markers stay in Spaces and the tab bar.
+rows = [["state_icon", "machine", "$fh_workspace", "$fh_tab"], ["agent"]]
+
+[ui.sidebar.spaces]
+row_gap = 1
+
 [ui.toast]
 delivery = "system"
+
+[worktrees]
+directory = "/mnt/c/git/.worktrees"
+
+[theme]
+name = "catppuccin"
+auto_switch = false

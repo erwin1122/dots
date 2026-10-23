@@ -1,0 +1,30 @@
+id = "focus-history"
+name = "Focus History"
+version = "0.4.0"
+min_herdr_version = "0.9.3"
+description = "Toggle and mark the last tab within each workspace and the last workspace"
+platforms = ["linux", "macos"]
+
+[[startup]]
+command = ["python3", "history.py", "start"]
+
+# Also start after a live install; startup hooks only run on server startup.
+[[events]]
+on = "tab.focused"
+command = ["python3", "history.py", "start"]
+
+[[events]]
+on = "workspace.focused"
+command = ["python3", "history.py", "start"]
+
+[[actions]]
+id = "last-tab"
+title = "Switch to last tab in this workspace"
+contexts = ["global"]
+command = ["python3", "history.py", "last-tab"]
+
+[[actions]]
+id = "last-workspace"
+title = "Switch to last workspace"
+contexts = ["global"]
+command = ["python3", "history.py", "last-workspace"]

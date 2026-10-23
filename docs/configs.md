@@ -44,9 +44,10 @@ Behavior:
   packages.
 - Re-running the playbook updates all symlinks. Files added later to
   `config/<app>/` are deployed on the next playbook run.
-- When Herdr is selected, its plugins are registered and a running server's
-  configuration is reloaded after deployment. Existing panes keep running;
-  no server is started if Herdr is not running.
+- When Herdr is selected, its bundled plugin is registered and
+  `herdr-automatic-rename` v0.13.0 is installed from GitHub if that version is
+  missing. A running server's configuration is then reloaded. Existing panes
+  keep running; no server is started if Herdr is not running.
 
 ### Apply selected configs without reinstalling apps
 
@@ -70,7 +71,8 @@ Neovim after applying its config. Reload an existing tmux server with
 `tmux source-file ~/.tmux.conf`, and open a new fish shell for fish changes.
 
 To reapply Herdr's own config, include `"herdr"`; this registers the bundled
-plugin and reloads a running server, without downloading Herdr again.
+navigation plugin, installs the pinned automatic-rename plugin when needed,
+and reloads a running server without downloading Herdr itself again.
 
 The normal provisioning playbook and `bootstrap.sh` still install selected apps.
 The config-only playbook requires those apps and their runtime dependencies to
@@ -91,6 +93,9 @@ during redraws. Apply this setting to an existing session with
 
 ### Herdr pane navigation
 
+`Ctrl+a` is the prefix. After it, `n` creates a new tab, `Shift+n` creates a
+new workspace, and `c` switches to the next tab (swapped from the defaults).
+
 `Ctrl+h/j/k/l` invokes the bundled `vim-herdr-navigation` plugin directly,
 without the `Ctrl+a` prefix. If Herdr was already running when the config was
 installed, its old keybindings remain active until a reload. The installer now
@@ -102,6 +107,123 @@ herdr server reload-config
 
 This applies the bindings without stopping pane processes. Do not use
 `herdr server stop` just to activate keybindings.
+
+### Herdr last-tab and last-workspace navigation
+
+The bundled `focus-history` plugin provides tmux-style back-and-forth:
+
+| Shortcut | Target |
+|---|---|
+| `Ctrl+a`, then `l` | Last visited tab in the current workspace |
+| `Ctrl+a`, then `Shift+l` | Last visited workspace |
+
+Repeated presses toggle between the last two targets. Tab history is maintained
+independently for each workspace; returning to a workspace does not replace its
+previous tab with a tab from another workspace. Closed or moved targets are
+filtered against live server state. Without a previous live target, focus stays
+unchanged. The old global `last_pane` shortcut is disabled.
+
+Previous targets carry the asterisk suffix ` *`: for example `1: omp *`
+or `misc *`. Each workspace marks its own previous tab; only the previous
+workspace is marked in the workspace list. The selected target itself is not
+the marker's meaning. As focus changes or targets close, the marks move to the
+new back-and-forth targets.
+
+All other tabs reserve the same two terminal cells with a space followed by
+U+2800 (BRAILLE PATTERN BLANK), an empty one-cell glyph that is not trimmable
+whitespace. Switching the marker therefore does not change tab width. Actual
+program/manual name changes may still change width. Only tabs receive reserved
+slots; workspaces use the visible suffix alone.
+
+Manual tab/workspace names remain the base text. Marker ownership is recorded
+by object ID and exact decorated label, rather than by stripping every trailing
+marker character or blank slot. Historical decorated spellings stay known until
+the object closes, so in-flight automatic naming reads remain safe. Unrelated
+manually typed stars/dots are preserved; deliberately reusing an earlier
+decorated spelling on the same live object is indistinguishable from that
+decoration. Stored ownership from the former middle-dot format is migrated
+without treating arbitrary manually typed dots as old markers.
+
+The expanded Agents sidebar displays unmarked context names via the
+`$fh_workspace` and `$fh_tab` pane tokens supplied by `focus-history`.
+`ui.sidebar.agents.rows` uses these instead of the decorated built-in workspace
+and tab tokens. Agent names and status indicators remain native; stars and tab
+padding stay in the Spaces list and tab bar only. Literal manually typed stars
+are preserved as part of the base name.
+
+Context tokens are updated when names or pane placement change, and cleared
+when the plugin is disabled. This display configuration applies to the Agents
+sidebar, not the native Goto picker's hardcoded labels.
+
+The plugin lives in `config/herdr/.config/herdr/plugins/focus-history/`.
+Selecting `"herdr"` in the configuration playbook distributes its files,
+registers it via `herdr plugin link`, and reloads the keybindings. Requirements:
+Herdr >= 0.9.3 and Python 3 >= 3.8; Python is included in the Herdr application
+package selection.
+
+A small background listener consumes the ordered socket focus subscriptions.
+It starts on server startup, the first focus event after installation, or the
+first action. One listener per Herdr socket keeps named sessions isolated.
+History starts when the listener starts; prior visits cannot be reconstructed.
+It is kept in memory and resets on listener/server restart, including after a
+lost event stream. The listener exits when the server disconnects and checks
+plugin enablement every 30 seconds. Histories are shared by clients attached to
+the same server, since Herdr's focus events do not identify individual clients.
+Private socket, lock, diagnostic log and marker-ownership JSON files live in
+Herdr's plugin state directory, not in the repository. The naming config
+refreshes the matching session's marker state at label-processing time, so
+automatic renames do not mistake the suffix for a manual name even when a
+naming pass was queued before the decoration. Ownership survives listener
+restarts to remove stale decorations safely; visit history still starts fresh.
+
+History regression checks:
+
+```bash
+python3 -B -m unittest discover \
+  -s config/herdr/.config/herdr/plugins/focus-history -p 'test_*.py'
+```
+
+`-B` avoids bytecode files in the managed config tree; `-m unittest discover`
+runs the tests from the directory selected with `-s`, matching `-p`.
+
+
+### Herdr automatic tab names
+
+[`herdr-automatic-rename`](https://github.com/qu8n/herdr-automatic-rename)
+v0.13.0 labels tabs with only the running program, such as `1: omp`,
+`2: fish` or `3: nvim`. Directory/branch context, agent session titles and
+command arguments are disabled. Workspaces and agents receive no number prefix.
+Manually assigned tab names retain their base text (for example `1: My editor`)
+instead of following the running program. The new-tab name prompt is disabled
+through `ui.prompt_new_tab_name = false`.
+
+The Herdr application selection installs `jq` and Python. Configuration-only
+deployment requires these dependencies, Bash and Herdr >= 0.9.3 to be installed
+already, plus network access when the pinned automatic-rename plugin is missing.
+
+Apply `"herdr"` and your shell's config ID (`"fish"` or `"bash"`) together.
+Both managed shell configs source the installed plugin's hook when available;
+the Bash config still launches Fish when Fish is installed. Open a new shell
+to load the per-command hooks. Existing shells do not gain those hooks from a
+Herdr config reload; plugin events still update tab names.
+
+To return a manually named tab to automatic naming, run inside that tab:
+
+```bash
+herdr plugin action invoke herdr-automatic-rename.reset
+```
+
+Plugin downloads and runtime state stay outside the repository. The plugin
+settings are managed in
+`config/herdr/.config/herdr-automatic-rename/config.sh`, linked to
+`~/.config/herdr-automatic-rename/config.sh`.
+
+Version 0.13.0 has no configurable index format. The config overrides its
+`ar_desired`, `ar_strip_prefix` and `ar_index_prefix` helpers together to use
+`N: name`, including the shell-hook fast path. The readers accept old `[N]`
+prefixes so existing automatic names migrate without being treated as manual
+renames. Recheck these internal hooks when upgrading the pinned plugin version.
+
 
 ## Managed configurations
 
@@ -117,7 +239,7 @@ This applies the bindings without stopping pane processes. Do not use
 | `btop` | `config/btop/.config/btop/` | `~/.config/btop/` | |
 | `fastfetch` | `config/fastfetch/.config/fastfetch/` | `~/.config/fastfetch/` | |
 | `starship` | `config/starship/.config/starship.toml` | `~/.config/starship.toml` | |
-| `herdr` | `config/herdr/.config/herdr/` | `~/.config/herdr/` | `config.toml` + the vendored `plugins/vim-herdr-navigation` (registered via `herdr plugin link`); machine-generated state files are not managed |
+| `herdr` | `config/herdr/.config/` | `~/.config/herdr/`, `~/.config/herdr-automatic-rename/` | Herdr config, bundled `vim-herdr-navigation` and `focus-history`, compact tab-name settings; deployment installs `herdr-automatic-rename` v0.13.0; downloads and runtime state are not managed files |
 | `omp` | `config/omp/.omp/config.yml` | `~/.omp/config.yml` | German speech-to-text enabled |
 | `caelestia` | `config/caelestia/.config/caelestia/` | `~/.config/caelestia/` | `hypr-user.lua` (keybinds/config) + `hypr-vars.lua` (app overrides) + `shell.json` (launcher `vimKeybinds` enabled: Ctrl+J/N down, Ctrl+K/P up in launcher); applied when the profile enables Caelestia |
 

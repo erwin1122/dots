@@ -247,7 +247,9 @@ arch_application_catalog:
       - opencode
     aur_packages: []
   herdr:
-    repo_packages: []
+    repo_packages:
+      - jq
+      - python
     aur_packages: []
     binary:
       url: https://github.com/herdrdev/herdr/releases/latest/download/herdr-linux-x86_64

@@ -68,3 +68,12 @@ function git() {
     command git "$@"
   fi
 }
+
+# Load after prompt setup; no-op outside Herdr or before plugin installation.
+for hook in "$HOME"/.config/herdr/plugins/github/herdr-automatic-rename-*/shell/hook.bash; do
+  if [[ -r "$hook" ]]; then
+    source "$hook"
+    break
+  fi
+done
+unset hook
