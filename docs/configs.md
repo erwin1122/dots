@@ -91,6 +91,49 @@ when Neovim requests a vertical bar. Native cursors may occasionally flicker
 during redraws. Apply this setting to an existing session with
 `herdr server reload-config`; pane processes keep running.
 
+### Neogit
+
+Neogit has its own plugin section at
+`config/neovim/.config/nvim/lua/plugins/neogit/neogit.lua`, including the full
+commented configuration from upstream's README. The process spinner is enabled;
+the default view is a tab. The optional Telescope sorter example is left disabled
+to preserve the actual default. Existing Telescope is reused; no additional diff
+viewer is installed.
+
+The leader is Space. Which-key labels the `<leader>g` group **Neogit**:
+
+| Shortcut | Action |
+|---|---|
+| `<leader>gg` | Open Neogit in a tab |
+| `<leader>gG` | Open Neogit in a floating window |
+| `<leader>gf` | Fetch menu |
+| `<leader>gp` / `<leader>gP` | Pull / push menu |
+| `<leader>gc` | Commit menu |
+| `<leader>gb` | Branch menu |
+| `<leader>gl` | Log menu |
+| `<leader>gm` | Merge menu |
+| `<leader>gs` | Stash menu |
+| `<leader>gw` | Worktree menu |
+
+Action shortcuts open Neogit popups; they do not immediately fetch, push, or
+change history. Inside Neogit, upstream's default mappings remain active.
+
+In fish, `ngit` runs `nvim -c Neogit` in the current directory and forwards
+additional arguments to Neovim. Closing Neogit returns to Neovim; use `:qa` to
+leave the editor. Open a new fish shell or source `~/.config/fish/config.fish`
+to load the function in an existing shell.
+
+Neogit deliberately uses native `git` with Linux Neovim, including on `/mnt/c`.
+The separate interactive fish function still selects Windows Git on that drive.
+Using `git.exe` directly in Neogit would mix Windows repository paths with Linux
+paths and its Linux RPC commit/rebase editor. Native Git avoids that incompatibility
+but can be slower on Windows-mounted filesystems. Worktrees shared with Windows
+still require valid, cross-platform Git links.
+
+New plugin files are deployed by the configuration playbook described above.
+Lazy installs Neogit when missing; other plugin versions are not updated by this
+configuration change.
+
 ### Herdr pane navigation
 
 `Ctrl+a` is the prefix. After it, `n` creates a new tab, `Shift+n` creates a

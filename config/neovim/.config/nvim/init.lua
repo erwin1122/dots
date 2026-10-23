@@ -248,6 +248,7 @@ vim.api.nvim_create_autocmd('User', {
       { '<leader>s', group = '[S]earch' },
       { '<leader>d', group = '[D]irectory' },
       { '<leader>t', group = '[T]oggle' },
+      { '<leader>g', group = 'Neogit' },
       { '<leader>h', group = 'Git [H]unk', mode = { 'n', 'v' } },
       { '<leader>o', group = 'Obsidian' },
       { '<leader>a', group = 'AI' },

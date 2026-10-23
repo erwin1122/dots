@@ -52,6 +52,11 @@ set -gx NNN_OPENER "nvim"
 set -gx EDITOR "nvim"
 set -gx VISUAL "nvim"
 
+# Open Neogit in Neovim from the current directory.
+function ngit
+    command nvim -c Neogit $argv
+end
+
 # Use the windows git installation when inside the mounted C drive.
 # Otherwise git operations will be very slow.
 function git
