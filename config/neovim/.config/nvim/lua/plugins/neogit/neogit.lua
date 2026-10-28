@@ -4,7 +4,7 @@
 return {
   'NeogitOrg/neogit',
   cmd = 'Neogit',
-  dependencies = { 'nvim-telescope/telescope.nvim' },
+  dependencies = { 'nvim-telescope/telescope.nvim', 'sindrets/diffview.nvim' },
   -- Open action menus rather than performing network or history changes immediately.
   keys = {
     { '<leader>gg', '<cmd>Neogit<CR>', desc = 'Neogit (tab)' },
@@ -231,7 +231,7 @@ return {
       -- The diffview integration enables the diff popup.
       --
       -- Requires you to have `sindrets/diffview.nvim` installed.
-      diffview = nil,
+      diffview = true,
 
       -- Alternative diff viewer integration.
       -- Requires you to have `esmuellert/codediff.nvim` installed.

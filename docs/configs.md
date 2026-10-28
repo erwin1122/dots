@@ -100,9 +100,8 @@ during redraws. Apply this setting to an existing session with
 Neogit has its own plugin section at
 `config/neovim/.config/nvim/lua/plugins/neogit/neogit.lua`, including the full
 commented configuration from upstream's README. The process spinner is enabled;
-the default view is a tab. The optional Telescope sorter example is left disabled
-to preserve the actual default. Existing Telescope is reused; no additional diff
-viewer is installed.
+the default in-editor view is a tab. Telescope handles menu selection, and
+Diffview is explicitly enabled as the diff viewer integration.
 
 The leader is Space. Which-key labels the `<leader>g` group **Neogit**:
 
@@ -118,25 +117,80 @@ The leader is Space. Which-key labels the `<leader>g` group **Neogit**:
 | `<leader>gm` | Merge menu |
 | `<leader>gs` | Stash menu |
 | `<leader>gw` | Worktree menu |
+| `<leader>gd` | Diffview: working-tree and staged changes |
+| `<leader>gh` | Diffview history of the current file; repository history in special/empty buffers |
 
-Action shortcuts open Neogit popups; they do not immediately fetch, push, or
-change history. Inside Neogit, upstream's default mappings remain active.
+Git action shortcuts (fetch, pull, push, commit, etc.) open Neogit popups; they do
+not immediately change history. Inside Neogit, upstream's default mappings remain active.
 
-In fish, `ngit` runs `nvim -c Neogit` in the current directory and forwards
-additional arguments to Neovim. Closing Neogit returns to Neovim; use `:qa` to
-leave the editor. Open a new fish shell or source `~/.config/fish/config.fish`
-to load the function in an existing shell.
+In fish, `ngit` runs `nvim -c 'Neogit kind=replace'` in the current directory
+and forwards additional arguments to Neovim. It uses the initial window rather
+than adding an empty tab behind Neogit. The in-editor tab/floating mappings are
+unchanged. Closing Neogit returns to Neovim; use `:qa` to leave the editor.
+Open a new fish shell or source `~/.config/fish/config.fish` to load the changed
+function in an existing shell.
 
-Neogit deliberately uses native `git` with Linux Neovim, including on `/mnt/c`.
-The separate interactive fish function still selects Windows Git on that drive.
-Using `git.exe` directly in Neogit would mix Windows repository paths with Linux
-paths and its Linux RPC commit/rebase editor. Native Git avoids that incompatibility
-but can be slower on Windows-mounted filesystems. Worktrees shared with Windows
-still require valid, cross-platform Git links.
+Neogit uses the shared `git` command described below, not a shell function.
+Fugitive is no longer registered; restart Neovim to unload an already loaded copy.
 
 New plugin files are deployed by the configuration playbook described above.
-Lazy installs Neogit when missing; other plugin versions are not updated by this
-configuration change.
+Lazy installs Neogit and Diffview when missing; other plugin versions are not
+updated by this configuration change.
+
+### Reading changes with Neogit and Diffview
+
+Diffview has its own commented configuration at
+`config/neovim/.config/nvim/lua/plugins/diffview/diffview.lua`.
+It uses the same `git` bridge. Normal comparisons use two side-by-side native
+Neovim diff buffers; conflicts use a three-way layout. Window labels identify
+the index, working tree and revisions. Default Diffview/native mappings remain
+enabled.
+
+Git's three change groups are distinct:
+
+| Group | Meaning |
+|---|---|
+| Untracked | New files that Git has not added to the index |
+| Unstaged | Changes to tracked files not yet included in the index |
+| Staged | Changes already in the index, ready for the next commit |
+
+A tracked file can have staged and unstaged changes simultaneously. New bridge
+code and regression tests belong in version control; their initial untracked
+status is not a reason to ignore them.
+
+In Neogit, `Tab` expands a section/file/hunk, `s` stages the selected item, `u`
+unstages it, and `cc` starts a commit. `x` discards changes; it is not unstage.
+These inline diffs are Neogit's own display, not native diff windows.
+With the Diffview integration, `d` opens the diff menu: `ds` shows staged changes,
+`du` unstaged changes, and `dw` the working tree including untracked files.
+
+In Diffview, select files with `j`/`k` and Enter in the file panel; use `Ctrl+w`
+then `h`/`l` to move between windows. `Tab`/`Shift+Tab` select the next/previous
+file. `g?` opens context help; `:DiffviewClose` closes the view.
+In Normal mode, `<leader>wQ` runs `:tabclose` to close the entire current tab,
+including all its Diffview windows. `<leader>wq` continues to close just one window.
+
+Native diff-mode remains applicable:
+
+| Key/command | Meaning |
+|---|---|
+| `]c` / `[c` | Next / previous differing block (hunk) |
+| `do` / `:diffget` | Obtain the other buffer's hunk in the current buffer |
+| `dp` / `:diffput` | Put the current buffer's hunk into the other buffer |
+| `:diffupdate` | Recalculate the comparison |
+
+`do`/`dp` change buffers, not just the display. For an unstaged comparison, left
+is the index and right is the working tree; for a staged comparison, left is
+HEAD and right is the index. Saving an index buffer updates staging. Read the
+window labels before copying a hunk, especially in multi-way conflicts.
+See `:help diff-mode`, `:help copy-diffs` and `:help diffview-staging`.
+
+The Git bridge preserves Git's `/dev/null` sentinel rather than translating it
+into a WSL UNC path; this is required for inline diffs of new, untracked files.
+
+A fast `git status --untracked-files=no` does not measure full Neogit startup.
+Neogit also runs status with untracked files, branch/ref queries and history
+commands. Diffview improves navigation but does not remove those startup costs.
 
 ### Shared Git command on WSL
 

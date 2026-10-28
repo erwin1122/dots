@@ -55,9 +55,9 @@ set -gx NNN_OPENER "nvim"
 set -gx EDITOR "nvim"
 set -gx VISUAL "nvim"
 
-# Open Neogit in Neovim from the current directory.
+# Open Neogit in the initial window; in-editor mappings keep their tab/float behavior.
 function ngit
-    command nvim -c Neogit $argv
+    command nvim -c 'Neogit kind=replace' $argv
 end
 
 function __oc_port_available

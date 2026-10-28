@@ -164,6 +164,7 @@ vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper win
 vim.keymap.set('n', '<leader>wr', '<C-w>r', { desc = 'Rotate windows downwards/rightwards' })
 vim.keymap.set('n', '<leader>wR', '<C-w>R', { desc = 'Rotate windows upwards/leftwards' })
 vim.keymap.set('n', '<leader>wq', '<C-w>q', { desc = 'Quit the window' })
+vim.keymap.set('n', '<leader>wQ', '<cmd>tabclose<CR>', { desc = 'Close the tab page' })
 vim.keymap.set('n', '<leader>wv', '<C-w>v', { desc = 'Split window vertically' })
 vim.keymap.set('n', '<leader>wh', '<C-w>s', { desc = 'Split window horizontally' })
 vim.keymap.set('n', '<leader>ww', 'gt', { desc = 'Switch tab forward' })

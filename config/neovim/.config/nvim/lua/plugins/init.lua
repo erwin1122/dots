@@ -1,8 +1,8 @@
 return {
   { import = 'plugins.guess-indent.guess-indent' },
   { import = 'plugins.gitsigns.gitsigns' },
-  { import = 'plugins.fugitive.fugitive' },
   { import = 'plugins.neogit.neogit' },
+  { import = 'plugins.diffview.diffview' },
   { import = 'plugins.neoscroll.neoscroll' },
   { import = 'plugins.typr.typr' },
   { import = 'plugins.vim-tmux-navigator.vim-tmux-navigator' },
