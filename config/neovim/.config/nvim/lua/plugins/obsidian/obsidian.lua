@@ -56,64 +56,51 @@ local function git_sync_vault()
   end
 end
 
-local function to_filename(name)
-  return name:lower():gsub('%s+', '-'):gsub('[^%w%-]', '')
-end
+local function preview_rename()
+  local note = require('obsidian.api').current_note()
+  if not note then
+    vim.notify('Open an Obsidian note before previewing a rename.', vim.log.levels.WARN)
+    return
+  end
 
-local function new_note()
-  vim.ui.input({ prompt = 'Note name: ' }, function(name)
-    if not name or name == '' then return end
-    local filename = to_filename(name)
-    local path = vim.fn.expand('~/denkarium/00_inbox/') .. filename .. '.md'
-    local date = os.date '%Y-%m-%d'
-    local lines = {
-      '---',
-      'date: ' .. date,
-      'tags: []',
-      '---',
-      '',
-    }
-    vim.fn.writefile(lines, path)
-    vim.cmd('edit ' .. vim.fn.fnameescape(path))
-    vim.cmd 'normal! G'
-  end)
-end
-
-local function new_note_from_template()
-  local template_dir = vim.fn.expand '~/denkarium/templates'
-  local all_files = vim.fn.readdir(template_dir)
-  local templates = vim.tbl_filter(function(f)
-    return f:match '%.md$'
-  end, all_files)
-
-  vim.ui.select(templates, { prompt = 'Select template:' }, function(template)
-    if not template then return end
-    vim.ui.input({ prompt = 'Note name: ' }, function(name)
-      if not name or name == '' then return end
-      local filename = to_filename(name)
-      local path = vim.fn.expand('~/denkarium/00_inbox/') .. filename .. '.md'
-      local content = vim.fn.readfile(template_dir .. '/' .. template)
-      local date = os.date '%Y-%m-%d'
-      content = vim.tbl_map(function(line)
-        return line:gsub('{{date}}', date):gsub('{{title}}', name)
-      end, content)
-      vim.fn.writefile(content, path)
-      vim.cmd('edit ' .. vim.fn.fnameescape(path))
-      vim.cmd 'normal! G'
+  vim.ui.input({ prompt = 'Rename note (dry run): ', default = note.id }, function(name)
+    if not name or vim.trim(name) == '' then return end
+    -- Disabling buffer updates is required too: apply=false alone still finalizes a rename.
+    note:rename(name, { apply = false, update_buffers = false }, function(err, edit, meta)
+      if err or not meta then return end
+      local items = {}
+      for _, change in ipairs(edit and edit.documentChanges or {}) do
+        if change.textDocument then
+          for _, replacement in ipairs(change.edits) do
+            items[#items + 1] = {
+              filename = vim.uri_to_fname(change.textDocument.uri),
+              lnum = replacement.range.start.line + 1,
+              col = replacement.range.start.character + 1,
+              text = 'Replace reference with: ' .. replacement.newText,
+            }
+          end
+        end
+      end
+      vim.fn.setqflist({}, ' ', { title = 'Obsidian rename preview (no changes applied)', items = items })
+      vim.notify(('Rename preview: %s -> %s\n%d references; no files or buffers changed.')
+        :format(meta.old_path, meta.new_path, meta.count), vim.log.levels.INFO)
+      if #items > 0 then vim.cmd 'copen' end
     end)
   end)
 end
 
 return {
   {
-    'epwalsh/obsidian.nvim',
-    version = '*',
+    'obsidian-nvim/obsidian.nvim',
+    version = 'v3.16.10',
     lazy = false,
     ft = 'markdown',
     dependencies = {
-      'nvim-lua/plenary.nvim',
+      'folke/snacks.nvim',
     },
     opts = {
+      legacy_commands = false,
+      footer = { enabled = false },
       ui = {
         enable = false,
         update_debounce = 200,
@@ -127,92 +114,121 @@ return {
       },
       notes_subdir = '00_inbox',
       new_notes_location = 'notes_subdir',
-      note_id_func = function(title)
-        if title ~= nil then
-          return title:lower():gsub('%s+', '-'):gsub('[^%w%-]', '')
+      note = { template = vim.NIL },
+      note_id_func = function(title, dir)
+        local base = title and title:lower():gsub('%s+', '-'):gsub('[^%w%-]', '') or ''
+        if base == '' then base = tostring(os.time()) end
+        -- Keep the existing slug format, but never reuse an existing note's filename.
+        local id, suffix = base, 2
+        while (dir / id):with_suffix('.md', true):exists() do
+          id = base .. '-' .. suffix
+          suffix = suffix + 1
         end
-        return tostring(os.time())
+        return id
       end,
       daily_notes = {
         folder = '01_daily/2026',
         date_format = '%d_%m_%Y',
         default_tags = {},
         template = 'daily_template',
+        workdays_only = false,
       },
       templates = {
         folder = 'templates',
         date_format = '%d_%m_%Y',
         time_format = '%H:%M',
+        substitutions = {
+          date = function(ctx, suffix)
+            local date = require 'obsidian.date'
+            local timestamp = os.time()
+            local format = Obsidian.opts.templates.date_format
+            local daily_dir = Obsidian.workspace.root / Obsidian.opts.daily_notes.folder
+            -- New-from-template used ISO dates; daily notes and insertion used DD_MM_YYYY.
+            if ctx.type == 'clone_template' then
+              if daily_dir:is_parent_of(ctx.destination_path) then
+                timestamp = os.time(assert(date.parse(ctx.destination_path.stem, 'DD_MM_YYYY')))
+              else
+                format = '%Y-%m-%d'
+              end
+            end
+            return date.format(timestamp, suffix or format)
+          end,
+        },
       },
       attachments = {
-        img_folder = 'assets',
+        folder = 'assets',
       },
       picker = {
-        name = 'telescope.nvim',
+        name = 'snacks.picker',
       },
-      sort_by = 'modified',
-      sort_reversed = true,
+      search = {
+        sort_by = 'modified',
+        sort_reversed = true,
+      },
       open_notes_in = 'current',
       completion = {
-        nvim_cmp = true,
+        -- Blink already enables its LSP source; obsidian-ls supplies completion natively.
         min_chars = 2,
       },
-      mappings = {
-        ['gf'] = {
-          action = function()
-            return require('obsidian').util.gf_passthrough()
-          end,
-          opts = { noremap = false, expr = true, buffer = true },
-        },
-        ['<leader>ox'] = {
-          action = function()
-            return require('obsidian').util.toggle_checkbox()
-          end,
-          opts = { buffer = true, desc = 'Obsidian: Toggle checkbox state' },
-        },
+      frontmatter = {
+        enabled = true,
+        sort = { 'date', 'tags' },
+        func = function(note)
+          local out = vim.deepcopy(note.metadata or {})
+          out.date = out.date or os.date '%Y-%m-%d'
+          out.tags = note.tags or {}
+          -- Do not add generated IDs/aliases; retain them when a template/note supplies them.
+          out.id, out.aliases = nil, nil
+          if note.has_frontmatter then
+            local lines = {}
+            for i = 2, (note.frontmatter_end_line or 1) - 1 do
+              lines[#lines + 1] = (note.raw_contents or note.contents)[i]
+            end
+            local original = require('obsidian.frontmatter').parse(lines)
+            out.id, out.aliases = original.id, original.aliases
+          end
+          return out
+        end,
       },
-      disable_frontmatter = true,
-    },
-    config = function(_, opts)
-      require('obsidian').setup(opts)
-
-      -- Inject frontmatter into any new markdown file created inside the vault
-      vim.api.nvim_create_autocmd('BufNewFile', {
-        pattern = vim.fn.expand '~/denkarium' .. '/**/*.md',
-        callback = function()
-          local date = os.date '%Y-%m-%d'
-          vim.api.nvim_buf_set_lines(0, 0, 0, false, {
-            '---',
-            'date: ' .. date,
-            'tags: []',
-            '---',
-            '',
+      callbacks = {
+        enter_note = function(note)
+          -- The fork's embed renderer is independent of ui.enable; keep render-markdown in charge.
+          require('obsidian.embed').detach(note.bufnr)
+          vim.keymap.set('n', 'gf', function()
+            return require('obsidian.api').cursor_link() and '<cmd>Obsidian follow_link<CR>' or 'gf'
+          end, { buffer = note.bufnr, expr = true, desc = 'Obsidian: Follow link or file' })
+          vim.keymap.set('n', '<leader>ox', function()
+            -- Keep this binary; <leader>oc uses the configured full state cycle.
+            require('obsidian.actions')._toggle_checkbox { ' ', 'x' }
+          end, {
+            buffer = note.bufnr,
+            desc = 'Obsidian: Toggle checkbox checked/unchecked',
           })
         end,
-      })
-    end,
+      },
+    },
     keys = {
-      { '<leader>oo', '<cmd>ObsidianQuickSwitch<CR>', desc = 'Obsidian: Quick switch' },
-      { '<leader>on', new_note, desc = 'Obsidian: New note' },
-      { '<leader>oN', new_note_from_template, desc = 'Obsidian: New note from template' },
-      { '<leader>os', '<cmd>ObsidianDailies -10 0<CR>', desc = 'Obsidian: Daily notes (last 10 days)' },
-      { '<leader>oS', '<cmd>ObsidianSearch<CR>', desc = 'Obsidian: Search content' },
-      { '<leader>ot', '<cmd>ObsidianToday<CR>', desc = 'Obsidian: Today' },
-      { '<leader>oy', '<cmd>ObsidianYesterday<CR>', desc = 'Obsidian: Yesterday' },
-      { '<leader>om', '<cmd>ObsidianTomorrow<CR>', desc = 'Obsidian: Tomorrow' },
-      { '<leader>ob', '<cmd>ObsidianBacklinks<CR>', desc = 'Obsidian: Backlinks' },
-      { '<leader>ol', '<cmd>ObsidianFollowLink<CR>', desc = 'Obsidian: Follow link' },
-      { '<leader>oL', '<cmd>ObsidianLinks<CR>', desc = 'Obsidian: Links in current note' },
-      { '<leader>or', '<cmd>ObsidianRename --dry-run<CR>', desc = 'Obsidian: Rename note (dry run)' },
-      { '<leader>oR', '<cmd>ObsidianRename<CR>', desc = 'Obsidian: Rename note' },
-      { '<leader>oT', '<cmd>ObsidianTemplate<CR>', desc = 'Obsidian: Insert template' },
-      { '<leader>oc', '<cmd>ObsidianToggleCheckbox<CR>', desc = 'Obsidian: Cycle checkbox state' },
-      { '<leader>oO', '<cmd>ObsidianOpen<CR>', desc = 'Obsidian: Open in app' },
+      { '<leader>oo', '<cmd>Obsidian quick_switch<CR>', desc = 'Obsidian: Quick switch' },
+      { '<leader>on', '<cmd>Obsidian new<CR>', desc = 'Obsidian: New note' },
+      { '<leader>oN', '<cmd>Obsidian new_from_template<CR>', desc = 'Obsidian: New note from template' },
+      { '<leader>os', '<cmd>Obsidian dailies -10 0<CR>', desc = 'Obsidian: Daily notes (last 10 days)' },
+      { '<leader>oS', '<cmd>Obsidian search<CR>', desc = 'Obsidian: Search content' },
+      { '<leader>ot', '<cmd>Obsidian today<CR>', desc = 'Obsidian: Today' },
+      { '<leader>oy', '<cmd>Obsidian yesterday<CR>', desc = 'Obsidian: Yesterday' },
+      { '<leader>om', '<cmd>Obsidian tomorrow<CR>', desc = 'Obsidian: Tomorrow' },
+      { '<leader>ob', '<cmd>Obsidian backlinks<CR>', desc = 'Obsidian: Backlinks' },
+      { '<leader>ol', '<cmd>Obsidian follow_link<CR>', desc = 'Obsidian: Follow link' },
+      { '<leader>oL', '<cmd>Obsidian links<CR>', desc = 'Obsidian: Links in current note' },
+      { '<leader>or', preview_rename, desc = 'Obsidian: Rename note (dry run)' },
+      { '<leader>oR', '<cmd>Obsidian rename<CR>', desc = 'Obsidian: Rename note' },
+      { '<leader>oT', '<cmd>Obsidian template<CR>', desc = 'Obsidian: Insert template' },
+      { '<leader>oc', '<cmd>Obsidian toggle_checkbox<CR>', desc = 'Obsidian: Cycle checkbox state' },
+      { '<leader>oO', '<cmd>Obsidian open<CR>', desc = 'Obsidian: Open in app' },
       { '<leader>og', git_sync_vault, desc = 'Obsidian: Git Sync' },
-      { '<leader>oW', '<cmd>ObsidianWorkspace<CR>', desc = 'Obsidian: Switch workspace' },
-      { '<leader>o#', '<cmd>ObsidianTags<CR>', desc = 'Obsidian: Find tags' },
-      { '<leader>oP', '<cmd>ObsidianPasteImg<CR>', desc = 'Obsidian: Paste image' },
-      { '<leader>oa', '<cmd>ObsidianTOC<CR>', desc = 'Obsidian: Table of contents' },
+      { '<leader>oW', '<cmd>Obsidian workspace<CR>', desc = 'Obsidian: Switch workspace' },
+      { '<leader>o#', '<cmd>Obsidian tags<CR>', desc = 'Obsidian: Find tags' },
+      { '<leader>oP', '<cmd>Obsidian paste_img<CR>', desc = 'Obsidian: Paste image' },
+      { '<leader>oa', '<cmd>Obsidian toc<CR>', desc = 'Obsidian: Table of contents' },
     },
   },
 }

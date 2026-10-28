@@ -26,6 +26,8 @@ vim.o.updatetime = 250
 vim.o.timeoutlen = 300
 vim.o.splitright = true
 vim.o.splitbelow = true
+-- Anchor the editor's top when panels open; Neovim may move a clipped cursor.
+vim.o.splitkeep = 'topline'
 
 vim.opt.conceallevel = 2
 vim.opt.concealcursor = 'nc'
@@ -65,6 +67,7 @@ local function push_cwd()
 end
 
 local function pop_cwd()
+  push_cwd()
   if #cwd_history <= 1 then
     vim.notify('No previous directory in history', vim.log.levels.WARN)
     return
@@ -99,34 +102,21 @@ vim.keymap.set('n', '<leader>dp', function()
 end, { desc = '[D]irectory: [P]rint current path' })
 
 vim.keymap.set('n', '<leader>df', function()
-  local ok, builtin = pcall(require, 'telescope.builtin')
-  if not ok then
-    vim.notify('Telescope not available', vim.log.levels.WARN)
-    return
-  end
-
-  builtin.find_files {
-    prompt_title = 'Pick file to set CWD',
+  Snacks.picker.files {
+    title = 'Pick file to set CWD',
+    cmd = 'rg',
     hidden = true,
-    no_ignore = true,
-    attach_mappings = function(prompt_bufnr)
-      local actions = require 'telescope.actions'
-      local action_state = require 'telescope.actions.state'
-
-      local function set_from_selection()
-        local entry = action_state.get_selected_entry()
-        if not entry then
-          return
-        end
-        actions.close(prompt_bufnr)
-        local file = entry.path or entry.filename or entry[1]
-        local dir = vim.fn.fnamemodify(file, ':p:h')
-        push_cwd()
-        change_cwd(dir)
+    ignored = true,
+    -- Include .git too: this picker has always searched all files.
+    args = { '--glob', '**' },
+    confirm = function(picker, item)
+      local file = Snacks.picker.util.path(item)
+      if not file then
+        return
       end
-
-      actions.select_default:replace(set_from_selection)
-      return true
+      picker:close()
+      push_cwd()
+      change_cwd(vim.fn.fnamemodify(file, ':p:h'))
     end,
   }
 end, { desc = '[D]irectory: Change from [F]ile picker' })
@@ -192,11 +182,54 @@ vim.keymap.set('n', '<leader>e', function()
   require('nnn_picker').open()
 end, { desc = '[E]xplorer (nnn)' })
 
+-- Soft wrapping is window-local and does not change the file's line breaks.
+vim.keymap.set('n', '<leader>tw', function()
+  vim.wo.wrap = not vim.wo.wrap
+end, { desc = 'Toggle [W]rap' })
+
+-- Hide diagnostic decorations for this buffer without stopping language servers.
+vim.keymap.set('n', '<leader>td', function()
+  local filter = { bufnr = vim.api.nvim_get_current_buf() }
+  vim.diagnostic.enable(not vim.diagnostic.is_enabled(filter), filter)
+end, { desc = 'Toggle [D]iagnostics' })
+
+-- Display toggles affect this window only and preserve language/character settings.
+vim.keymap.set('n', '<leader>ts', function()
+  vim.wo.spell = not vim.wo.spell
+end, { desc = 'Toggle [S]pell' })
+vim.keymap.set('n', '<leader>tl', function()
+  vim.wo.list = not vim.wo.list
+end, { desc = 'Toggle [L]ist chars (whitespace)' })
+
 vim.api.nvim_create_autocmd('TextYankPost', {
   desc = 'Highlight when yanking (copying) text',
   group = vim.api.nvim_create_augroup('dotfiles-highlight-yank', { clear = true }),
   callback = function()
     vim.hl.on_yank()
+  end,
+})
+
+vim.api.nvim_create_autocmd('BufWinEnter', {
+  desc = 'Keep quickfix full-width at the shared bottom-panel height',
+  group = vim.api.nvim_create_augroup('dotfiles-quickfix-panel', { clear = true }),
+  pattern = 'quickfix',
+  callback = function(event)
+    local win = vim.api.nvim_get_current_win()
+    local info = vim.fn.getwininfo(win)[1]
+    -- Location lists belong to their editing window, not to the full editor.
+    if not info or info.quickfix ~= 1 or info.loclist == 1 then
+      return
+    end
+    -- :copen finishes its own sizing after BufWinEnter, including on reopen.
+    vim.schedule(function()
+      if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= event.buf then
+        return
+      end
+      vim.api.nvim_win_call(win, function()
+        vim.cmd 'wincmd J'
+        vim.api.nvim_win_set_height(win, math.max(5, math.floor(vim.o.lines / 3)))
+      end)
+    end)
   end,
 })
 
@@ -249,6 +282,7 @@ vim.api.nvim_create_autocmd('User', {
     wk.add {
       { '<leader>w', group = '[W]indow navigation' },
       { '<leader>s', group = '[S]earch' },
+      { '<leader>sG', group = '[S]earch [G]it' },
       { '<leader>d', group = '[D]irectory' },
       { '<leader>t', group = '[T]oggle' },
       { '<leader>g', group = 'Neogit' },

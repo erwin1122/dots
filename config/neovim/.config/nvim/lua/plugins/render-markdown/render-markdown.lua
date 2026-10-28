@@ -2,6 +2,15 @@ return {
   'MeanderingProgrammer/render-markdown.nvim',
   dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-tree/nvim-web-devicons' },
   ft = { 'markdown', 'opencode_output', 'Avante', 'copilot-chat' },
+  keys = {
+    {
+      '<leader>tm',
+      function()
+        require('render-markdown').buf_toggle()
+      end,
+      desc = 'Toggle [M]arkdown rendering',
+    },
+  },
   opts = {
     -- Whether markdown should be rendered by default.
     enabled = true,
@@ -37,7 +46,7 @@ return {
     -- inside markdown file.
     nested = true,
     -- Additional events that will trigger this plugin's render loop.
-    change_events = {},
+    change_events = { 'BufEnter' },
     -- Whether the treesitter highlighter should be restarted after this plugin attaches to its
     -- first buffer for the first time. May be necessary if this plugin is lazy loaded to clear
     -- highlights that have been dynamically disabled.
@@ -126,7 +135,25 @@ return {
     },
     on = {
       -- Called when plugin initially attaches to a buffer.
-      attach = function() end,
+      attach = function(ctx)
+        local config = require('render-markdown.state').get(ctx.buf)
+        local active_modes, active_resolved_modes = config.render_modes, config.resolved.modes
+        local function set_active(active)
+          -- This renderer caches modes and reads the global mode, even for inactive buffers.
+          config.render_modes = active and active_modes or true
+          config.resolved.modes = active and active_resolved_modes or true
+        end
+        local group = vim.api.nvim_create_augroup('RenderMarkdownFocus', { clear = false })
+        vim.api.nvim_clear_autocmds { group = group, buffer = ctx.buf }
+        vim.api.nvim_create_autocmd({ 'BufEnter', 'BufLeave' }, {
+          group = group,
+          buffer = ctx.buf,
+          callback = function(event)
+            set_active(event.event == 'BufEnter')
+          end,
+        })
+        set_active(ctx.buf == vim.api.nvim_get_current_buf())
+      end,
       -- Called before adding marks to the buffer for the first time.
       initial = function() end,
       -- Called after plugin renders a buffer.
@@ -762,8 +789,8 @@ return {
 
       -- @see :h 'conceallevel'
       conceallevel = {
-        -- Used when not being rendered, get user setting.
-        default = vim.o.conceallevel,
+        -- Show literal Markdown source when rendering is disabled.
+        default = 0,
         -- Used when being rendered, concealed text is completely hidden.
         rendered = 3,
       },

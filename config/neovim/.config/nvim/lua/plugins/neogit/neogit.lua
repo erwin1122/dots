@@ -1,10 +1,10 @@
 -- Full commented configuration from NeogitOrg/neogit README (2026-10-23).
 -- https://github.com/NeogitOrg/neogit#configuration
--- Keep defaults except the spinner; the README's optional sorter example stays disabled.
+-- Enable the spinner, Diffview, and Snacks picker integration.
 return {
   'NeogitOrg/neogit',
   cmd = 'Neogit',
-  dependencies = { 'nvim-telescope/telescope.nvim', 'sindrets/diffview.nvim' },
+  dependencies = { 'nvim-lua/plenary.nvim', 'folke/snacks.nvim', 'sindrets/diffview.nvim' },
   -- Open action menus rather than performing network or history changes immediately.
   keys = {
     { '<leader>gg', '<cmd>Neogit<CR>', desc = 'Neogit (tab)' },
@@ -87,12 +87,6 @@ return {
         tree = 'https://${host}/${owner}/${repository}/src/branch/${branch_name}',
       },
     },
-    -- Allows a different telescope sorter. Defaults to 'fuzzy_with_index_bias'. The example below will use the native fzf
-    -- sorter instead. By default, this function returns `nil`.
-    telescope_sorter = nil,
-    -- telescope_sorter = function()
-    --   return require('telescope').extensions.fzf.native_fzf_sorter()
-    -- end,
     -- Persist the values of switches/options within and across sessions
     remember_settings = true,
     -- Scope persisted settings on a per-project basis
@@ -224,9 +218,8 @@ return {
     },
     -- Each Integration is auto-detected through plugin presence, however, it can be disabled by setting to `false`
     integrations = {
-      -- If enabled, use telescope for menu selection rather than vim.ui.select.
-      -- Allows multi-select and some things that vim.ui.select doesn't.
-      telescope = nil,
+      -- Keep menu selection and multi-select on Snacks.
+      snacks = true,
       -- Neogit only provides inline diffs. If you want a more traditional way to look at diffs, you can use `diffview`.
       -- The diffview integration enables the diff popup.
       --
@@ -237,20 +230,11 @@ return {
       -- Requires you to have `esmuellert/codediff.nvim` installed.
       codediff = nil,
 
-      -- If enabled, uses fzf-lua for menu selection. If the telescope integration
-      -- is also selected then telescope is used instead
-      -- Requires you to have `ibhagwan/fzf-lua` installed.
+      -- Optional alternative picker integrations.
       fzf_lua = nil,
 
-      -- If enabled, uses mini.pick for menu selection. If the telescope integration
-      -- is also selected then telescope is used instead
-      -- Requires you to have `echasnovski/mini.pick` installed.
       mini_pick = nil,
 
-      -- If enabled, uses snacks.picker for menu selection. If the telescope integration
-      -- is also selected then telescope is used instead
-      -- Requires you to have `folke/snacks.nvim` installed.
-      snacks = nil,
     },
     -- Which diff viewer to use. nil = auto-detect (tries diffview first, then codediff).
     -- Can be 'diffview' or 'codediff'.

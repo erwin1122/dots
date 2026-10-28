@@ -5,6 +5,51 @@ your home directory by the `configs` Ansible role. This file is the overview:
 which applications have managed configuration, where the source lives, and
 where it lands on the target system.
 
+## Neovim search layout
+
+Snacks Picker replaces Telescope for searches, LSP navigation, Neogit selection,
+and `vim.ui.select`. Pickers use a real bottom Ivy split with a right-hand
+preview; simple selection dialogs omit the preview. `<leader>/` searches current
+buffer lines. Enter opens the result in the originating window and closes the picker.
+`Ctrl+q` sends marked results, or all filtered results when none are marked, to quickfix.
+Bottom panels (Snacks, selection dialogs, nnn, and quickfix) open at
+`max(5, floor(lines / 3))` text rows. Quickfix opens full-width at the bottom;
+location lists retain their window-local placement. Native `splitkeep=topline`
+anchors the editor's top visible line during split changes. Neovim may move a
+cursor that no longer fits, recording its previous position in the jumplist.
+
+Existing search shortcuts are retained. Additional sources: `<leader>sS` smart
+files, `sm` marks, `s"` registers, `sj` jumps, `su` undo, `sq` quickfix, `sl`
+location list, `s:` command history, `sC` commands, and `sD` buffer diagnostics.
+The `<leader>sG` group contains Git log (`l`), file history (`f`), line history
+(`L`), diff hunks (`d`), status (`s`), branches (`b`), and tracked files (`t`).
+`<leader>ss` lists available picker sources. All abbreviated keys above start
+with `<leader>`. The nnn explorer and Markdown renderer remain separate.
+
+Blink is the sole completion engine, including buffer-word completions and
+Enter-to-accept. The obsolete nvim-cmp setup and Telescope extensions are removed.
+
+## Obsidian community fork
+
+The configuration uses `obsidian-nvim/obsidian.nvim` pinned to `v3.16.10`,
+with Snacks Picker and native `obsidian-ls` completion through Blink.
+Existing `<leader>o` shortcuts use the modern `:Obsidian <subcommand>` interface.
+The native new-note and new-from-template commands replace the old direct file
+writers. New notes receive `date` (ISO) and `tags` frontmatter immediately during
+creation; later saves fill missing fields and retain existing metadata. There is
+no bulk rewrite of the vault. Duplicate titles receive numbered filename suffixes.
+
+The inbox, template directory, attachments directory, daily-note directory, and
+slug naming are retained. Template clones use ISO dates; daily templates and
+template insertion retain `DD_MM_YYYY`. Daily substitutions use the requested
+daily-note date, including yesterday/tomorrow. `<leader>or` previews a rename in
+quickfix without applying file or buffer edits; `<leader>oR` performs the rename.
+Obsidian UI, footer, and embeds do not replace the existing Markdown renderer.
+Markdown stays rendered in inactive windows while a picker accepts input.
+Insert mode in the Markdown buffer itself still shows source; `<leader>tm`
+continues to control rendering explicitly. `<leader>ox` toggles unchecked/checked
+tasks; `<leader>oc` cycles the full set of checkbox states.
+
 ## Layout convention
 
 One directory per application ID, mirroring the target paths inside `$HOME`:
@@ -100,7 +145,7 @@ during redraws. Apply this setting to an existing session with
 Neogit has its own plugin section at
 `config/neovim/.config/nvim/lua/plugins/neogit/neogit.lua`, including the full
 commented configuration from upstream's README. The process spinner is enabled;
-the default in-editor view is a tab. Telescope handles menu selection, and
+the default in-editor view is a tab. Snacks Picker handles menu selection, and
 Diffview is explicitly enabled as the diff viewer integration.
 
 The leader is Space. Which-key labels the `<leader>g` group **Neogit**:
@@ -258,6 +303,30 @@ display:
 
 This is a pinned list in the main pane, not a separate Agent Hub or a sidebar.
 It does not create additional omp sessions or require Collab.
+
+### Neovim toggles
+
+WhichKey labels `<leader>e` as `[E]xplorer (nnn)`. The `[T]oggle` group uses
+the feature name as its mnemonic:
+
+| Shortcut | Feature | Scope |
+|---|---|---|
+| `<leader>tw` | `[W]rap` | Current window; soft wrapping, no file changes |
+| `<leader>td` | `[D]iagnostics` | Current buffer's diagnostic decorations |
+| `<leader>th` | Inlay `[H]ints` | Current buffer; only with a supporting attached LSP |
+| `<leader>ts` | `[S]pell` | Current window; retains existing `spelllang` |
+| `<leader>tl` | `[L]ist chars (whitespace)` | Current window; retains configured `listchars` |
+| `<leader>tm` | `[M]arkdown rendering` | Current buffer, using the existing render-markdown plugin |
+
+Diagnostics continue updating while hidden and remain available to Quickfix.
+Inlay hints (type/parameter annotations) are separate from diagnostics, including
+diagnostics whose severity is called `Hint`. The hints mapping is registered
+only when an attached language server supports it.
+
+Markdown rendering off removes the plugin decorations and uses `conceallevel=0`
+for literal source navigation even in Normal mode. Turning it back on restores
+the existing rendering and cursor-line source behavior (`anti_conceal`).
+No second Markdown renderer or relative-number toggle is added.
 
 ### nnn picker and text preview
 
