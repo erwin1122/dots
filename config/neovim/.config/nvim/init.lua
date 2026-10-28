@@ -188,7 +188,9 @@ vim.keymap.set('n', '<leader>wb', '<C-w>b', { desc = 'Go to bottom-right window'
 vim.keymap.set('n', '<leader>wn', '<C-w>n', { desc = 'Create new window' })
 vim.keymap.set('n', '<leader>n', '<cmd>cnext<CR>', { desc = 'Quickfix next' })
 vim.keymap.set('n', '<leader>p', '<cmd>cprevious<CR>', { desc = 'Quickfix previous' })
-pcall(vim.keymap.del, 'n', '<leader>e')
+vim.keymap.set('n', '<leader>e', function()
+  require('nnn_picker').open()
+end, { desc = '[E]xplorer (nnn)' })
 
 vim.api.nvim_create_autocmd('TextYankPost', {
   desc = 'Highlight when yanking (copying) text',

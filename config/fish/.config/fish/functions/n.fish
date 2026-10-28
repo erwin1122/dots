@@ -11,7 +11,7 @@ function n --description "nnn wrapper: cd on quit"
         set -gx NNN_TMPFILE "$HOME/.config/nnn/.lastd"
     end
 
-    command nnn -e $argv
+    nnn -e $argv
 
     if test -f $NNN_TMPFILE
         source $NNN_TMPFILE

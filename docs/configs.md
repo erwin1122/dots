@@ -259,6 +259,42 @@ display:
 This is a pinned list in the main pane, not a separate Agent Hub or a sidebar.
 It does not create additional omp sessions or require Collab.
 
+### nnn picker and text preview
+
+Fish and Bash use `NNN_OPTS=dHA`: `/` filters without automatically entering
+a unique matching directory; Enter confirms. `q` is ordinary text in the filter
+and closes the current context during navigation, following native nnn behavior.
+Ctrl+C remains unchanged; Esc Esc leaves Neovim terminal mode as before.
+
+Automatic preview lives entirely in the application configurations:
+- Fish's `functions/nnn.fish` runs the packaged nnn through an inline Python 3
+  PTY helper and sends `P` after the first screen is drawn. User input is
+  forwarded unchanged. The existing `n` function calls it and keeps cd-on-quit.
+- Neovim's `lua/nnn_picker.lua` starts nnn directly and sends `P` once on its
+  first terminal output, using Neovim's existing terminal channel.
+
+There is no executable launcher in `~/.local/bin` and no modified nnn binary.
+The built-in preview requires nnn 5.3+ and at least 86 terminal columns.
+`P` still toggles the text/directory preview; image rendering is not configured.
+In Fish, `command nnn` bypasses the preview function when native startup is wanted.
+
+Neovim's `<leader>e` opens nnn in a full-width bottom split, starting in the
+current file's directory. Enter picks a file, closes the picker and opens it
+in the invoking window. Native `q` closes the current context, or the picker
+when no other contexts remain. Unsaved buffers retain Neovim's normal
+protection. This replaces `mini.files`, without installing another plugin.
+The picker explicitly sets its own height (roughly one third of the screen)
+and redraws the layout before starting nnn. It clears `winfixheight` only on
+the picker window, so a small Quickfix window does not determine its initial
+terminal size; Quickfix's own height option remains unchanged.
+
+Activation matters: editing another checkout does not update symlinks pointing
+at `~/dots`. New files such as `lua/nnn_picker.lua` and `functions/nnn.fish`
+also need their own links under the respective active configuration directories.
+Apply the selected configs from the persistent
+checkout and restart Neovim and the shell. A Bash setup that executes Fish
+before its exports uses Fish's `NNN_OPTS` setting.
+
 ### Herdr pane navigation
 
 `Ctrl+a` is the prefix. After it, `n` creates a new tab, `Shift+n` creates a
