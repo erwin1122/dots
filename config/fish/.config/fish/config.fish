@@ -1,11 +1,14 @@
 # ~/.config/fish/config.fish
 
 # Keep tool paths dynamic and preserve paths inherited from the user's environment.
-for path_entry in "$HOME/.opencode/bin" "$HOME/.local/bin" "$HOME/.local/share/mise/shims"
+for path_entry in "$HOME/.opencode/bin" "$HOME/.local/share/mise/shims"
     if not contains -- "$path_entry" $PATH
         set -gx PATH "$path_entry" $PATH
     end
 end
+
+# Prefer the shared Git bridge, even when local bin was inherited later in PATH.
+set -gx PATH "$HOME/.local/bin" (string match -v -- "$HOME/.local/bin" $PATH)
 
 # Only in interactive shells
 if not status is-interactive
@@ -55,16 +58,6 @@ set -gx VISUAL "nvim"
 # Open Neogit in Neovim from the current directory.
 function ngit
     command nvim -c Neogit $argv
-end
-
-# Use the windows git installation when inside the mounted C drive.
-# Otherwise git operations will be very slow.
-function git
-    if string match -q '/mnt/c/*' (pwd -P)
-        '/mnt/c/Program Files/Git/cmd/git.exe' $argv
-    else
-        command git $argv
-    end
 end
 
 function __oc_port_available

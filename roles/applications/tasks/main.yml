@@ -17,6 +17,13 @@
       {{ dotfiles_resolved_applications + arch_application_groups[item] }}
   loop: "{{ arch_application_profiles[dotfiles_profile].groups }}"
 
+- name: Include the shared Git bridge runtime for its consumers
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: "{{ dotfiles_resolved_applications + ['git'] }}"
+  when: >-
+    dotfiles_resolved_applications |
+    intersect(['bash', 'fish', 'neovim', 'herdr']) | length > 0
+
 - name: Normalize selected applications
   ansible.builtin.set_fact:
     dotfiles_resolved_applications: >-

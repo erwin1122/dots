@@ -78,6 +78,10 @@ The normal provisioning playbook and `bootstrap.sh` still install selected apps.
 The config-only playbook requires those apps and their runtime dependencies to
 already exist.
 
+Selecting Bash, fish, Neovim or Herdr also selects the shared `git` configuration.
+Full provisioning includes its Python runtime; config-only deployment still
+installs no packages.
+
 The fish `opencode`/`oc` root launcher mirrors the local tmux-only setup;
 ordinary OpenCode subcommands remain usable outside tmux. tmux's optional
 OpenRig resurrection hooks are enabled only when its local filter exists.
@@ -133,6 +137,57 @@ still require valid, cross-platform Git links.
 New plugin files are deployed by the configuration playbook described above.
 Lazy installs Neogit when missing; other plugin versions are not updated by this
 configuration change.
+
+### Shared Git command on WSL
+
+`~/.local/bin/git` is the common entry point for fish, Bash, Herdr and Neogit.
+Its source and editor callback live in `config/git/.local/`. It requires the
+existing Linux Git, Python 3, WSL utilities and Git for Windows; it installs
+nothing at runtime.
+
+| Effective repository location | Executable |
+|---|---|
+| Windows drive under `/mnt/<drive>/` | `/mnt/c/Program Files/Git/cmd/git.exe` |
+| Linux filesystem | `/usr/bin/git` |
+
+Routing accounts for `-C`, explicit Git directories and clone/init destinations,
+not just the shell's current directory. Known path arguments and Git's structured
+repository/worktree paths are translated between Windows and WSL. Commit messages,
+diffs, file contents and remote URLs are not rewritten. Use `--` before ambiguous
+file operands; arbitrary alias arguments are not interpreted as paths.
+
+Windows worktree add/move/repair default to relative Git links, so new worktrees
+remain readable from both operating systems without configuring each repository.
+Explicit caller `-c worktree.useRelativePaths=...` settings still take precedence.
+Existing broken worktree links are not automatically repaired.
+
+Windows Git calls Linux commit/rebase editors through a short-lived private WSL
+callback. This preserves Neogit's Linux RPC socket, including interactive rebases.
+Neogit's headless editor jobs use piped Windows output to avoid a Windows console
+cursor-query deadlock in its job PTY; interactive shell output remains attached
+to the terminal. Windows failures are never retried with Linux Git.
+
+Git settings, credentials and hooks still belong to the selected native Git
+installation. This bridge does not copy credentials, convert hooks or replace
+Windows Git's other external tools with Linux programs.
+
+Open a new fish shell (`exec fish`) to remove the former shell-local Git function.
+Restart Neovim after configuration changes. An already-running Herdr server
+can use the bridge immediately if `~/.local/bin` precedes system Git in its
+inherited PATH; changing a shell's PATH does not change a running server's PATH.
+Do not stop a live Herdr session merely to refresh shell configuration.
+
+Verify selection with `command -s git` in fish and `git --version` inside each
+repository. `/usr/bin/git` remains available for an explicitly native Linux call.
+Run the bridge regressions from the repository root:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/git_bridge -v
+```
+
+The Windows PTY regression runs only when Git for Windows is available. Runtime
+smokes also cover isolated Herdr worktree creation/removal and actual Neogit
+staging, commit and interactive rebase editors on Windows-mounted repositories.
 
 ### omp live subagent display
 

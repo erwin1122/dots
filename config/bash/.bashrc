@@ -1,5 +1,11 @@
 # ~/.bashrc
 
+# Prefer the shared Git bridge before the interactive guard and fish handoff.
+case "$PATH" in
+  "$HOME/.local/bin"|"$HOME/.local/bin":*) ;;
+  *) export PATH="$HOME/.local/bin${PATH:+:$PATH}" ;;
+esac
+
 # Only in interactive shells
 [[ $- != *i* ]] && return
 
@@ -58,15 +64,6 @@ n() {
     . "$NNN_TMPFILE"
     rm -f -- "$NNN_TMPFILE" >/dev/null
   }
-}
-
-# Use the windows git installation, if in c mount. Otherwise git operations will be very slow
-function git() {
-  if $(pwd -P | grep -q "^\/mnt\/c\/*"); then
-    git.exe "$@"
-  else
-    command git "$@"
-  fi
 }
 
 # Load after prompt setup; no-op outside Herdr or before plugin installation.

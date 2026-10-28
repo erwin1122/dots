@@ -68,6 +68,7 @@ arch_application_catalog:
   git:
     repo_packages:
       - git
+      - python
     aur_packages: []
   github-cli:
     repo_packages:

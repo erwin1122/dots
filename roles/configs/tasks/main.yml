@@ -26,6 +26,10 @@
         (
           configs_available_ids
           | select('in', dotfiles_resolved_applications) | list
+          + (['git']
+             if (dotfiles_resolved_applications
+                 | intersect(['bash', 'fish', 'neovim', 'herdr']) | length > 0)
+             else [])
           + (['caelestia']
              if (dotfiles_profile_features.caelestia | default(false) | bool
                  and 'caelestia' in configs_available_ids)

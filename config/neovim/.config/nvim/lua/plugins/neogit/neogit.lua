@@ -31,8 +31,8 @@ return {
     -- Disables signs for sections/items/hunks
     disable_signs = false,
     -- Path to git executable. Defaults to 'git'. Can be used to specify a custom git binary or wrapper script.
-    -- Use native Git with Linux Neovim: git.exe returns Windows paths and cannot run
-    -- Neogit's Linux RPC commit/rebase editor. The fish Git function stays separate.
+    -- The shared ~/.local/bin/git bridge selects native Git for the repository
+    -- and bridges Windows paths and Neogit's Linux RPC commit/rebase editor.
     git_executable = 'git',
     -- Offer to force push when branches diverge
     prompt_force_push = true,
