@@ -1,0 +1,142 @@
+---
+- name: Select revision-specific nnn paths
+  ansible.builtin.set_fact:
+    debian_nnn_install_dir: "/opt/dots/nnn-{{ debian_nnn_revision }}"
+    debian_nnn_source_dir: "/var/cache/dots/nnn-{{ debian_nnn_revision }}"
+    debian_nnn_build_identity: "{{ debian_nnn_revision }} {{ debian_nnn_checksum }} O_NERD=1"
+
+- name: Inspect the managed nnn binary
+  ansible.builtin.stat:
+    path: "{{ debian_nnn_install_dir }}/bin/nnn"
+  register: debian_nnn_binary
+
+- name: Inspect the installed nnn source revision marker
+  ansible.builtin.stat:
+    path: "{{ debian_nnn_install_dir }}/.source-revision"
+  register: debian_nnn_marker
+
+- name: Read the installed nnn source revision
+  ansible.builtin.slurp:
+    src: "{{ debian_nnn_install_dir }}/.source-revision"
+  register: debian_nnn_installed_revision
+  when: debian_nnn_marker.stat.exists
+
+- name: Read the managed nnn version without trusting another PATH entry
+  ansible.builtin.command:
+    argv: ["{{ debian_nnn_install_dir }}/bin/nnn", '-V']
+  register: debian_nnn_installed_version
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: debian_nnn_binary.stat.exists
+
+- name: Determine whether this exact fixed nnn revision needs building
+  ansible.builtin.set_fact:
+    debian_nnn_needs_build: >-
+      {{ not debian_nnn_binary.stat.exists
+         or debian_nnn_installed_version.rc | default(1) != 0
+         or ((debian_nnn_installed_version.stdout | default('')) ~ ' ' ~
+             (debian_nnn_installed_version.stderr | default('')))
+            | regex_search('[0-9]+\.[0-9]+(?:\.[0-9]+)?') | default('0', true)
+            is version(debian_nnn_version, '<')
+         or (debian_nnn_installed_revision.content | default('') | b64decode | trim)
+            != debian_nnn_build_identity }}
+
+# Upstream v5.3 has no ARM64 release binary. Build the fixed upstream source,
+# not a local patch; a version-only guard would wrongly accept broken v5.3.
+- name: Build and install the pinned nnn native preview revision
+  when: debian_nnn_needs_build
+  block:
+    - name: Download the verified nnn source archive
+      ansible.builtin.get_url:
+        url: "{{ debian_nnn_url }}"
+        checksum: "{{ debian_nnn_checksum }}"
+        dest: "/var/cache/dots/nnn-{{ debian_nnn_revision }}.tar.gz"
+        owner: root
+        group: root
+        mode: '0644'
+        timeout: 300
+
+    - name: Extract the nnn source tree
+      ansible.builtin.unarchive:
+        src: "/var/cache/dots/nnn-{{ debian_nnn_revision }}.tar.gz"
+        dest: /var/cache/dots
+        remote_src: true
+        owner: root
+        group: root
+
+    - name: Build nnn with native preview and Nerd Font icons
+      ansible.builtin.command:
+        argv: [make, '-B', 'O_NERD=1']
+        chdir: "{{ debian_nnn_source_dir }}"
+      changed_when: true
+
+    - name: Create the versioned nnn installation directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - "{{ debian_nnn_install_dir }}"
+        - "{{ debian_nnn_install_dir }}/bin"
+        - "{{ debian_nnn_install_dir }}/share/man/man1"
+
+    - name: Install the compiled nnn binary
+      ansible.builtin.copy:
+        src: "{{ debian_nnn_source_dir }}/nnn"
+        dest: "{{ debian_nnn_install_dir }}/bin/nnn"
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install the matching nnn manual
+      ansible.builtin.copy:
+        src: "{{ debian_nnn_source_dir }}/nnn.1"
+        dest: "{{ debian_nnn_install_dir }}/share/man/man1/nnn.1"
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Record the successfully built nnn source revision
+      ansible.builtin.copy:
+        content: "{{ debian_nnn_build_identity }}\n"
+        dest: "{{ debian_nnn_install_dir }}/.source-revision"
+        owner: root
+        group: root
+        mode: '0644'
+
+- name: Expose the fixed nnn binary ahead of Debian's older package
+  ansible.builtin.file:
+    src: "{{ debian_nnn_install_dir }}/bin/nnn"
+    dest: /usr/local/bin/nnn
+    state: link
+    owner: root
+    group: root
+
+- name: Create the local manual directory
+  ansible.builtin.file:
+    path: /usr/local/share/man/man1
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Expose the matching nnn manual
+  ansible.builtin.file:
+    src: "{{ debian_nnn_install_dir }}/share/man/man1/nnn.1"
+    dest: /usr/local/share/man/man1/nnn.1
+    state: link
+    owner: root
+    group: root
+
+- name: Create nnn's user state directory for the Fish quit-cd wrapper
+  ansible.builtin.file:
+    path: "{{ dotfiles_home }}/.config/nnn"
+    state: directory
+    owner: "{{ dotfiles_user }}"
+    group: "{{ ansible_facts.getent_passwd[dotfiles_user][2] }}"
+    mode: '0755'

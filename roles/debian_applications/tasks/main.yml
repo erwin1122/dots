@@ -1,0 +1,252 @@
+---
+# These assertions and selection steps must precede every host mutation.
+- name: Require Debian 13 on aarch64
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Debian'
+      - ansible_facts['distribution_major_version'] == '13'
+      - ansible_facts['architecture'] == 'aarch64'
+    fail_msg: Debian applications support Debian 13 (trixie) on aarch64/ARM64 only.
+
+- name: Require a supported Debian application selection
+  ansible.builtin.assert:
+    that:
+      - dotfiles_profile in debian_application_profiles
+      - dotfiles_selected_apps is sequence
+      - dotfiles_selected_apps is not string
+      - dotfiles_selected_apps is not mapping
+    fail_msg: Debian supports server or custom, with a list of supported application IDs.
+
+- name: Require known explicitly selected applications
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item in debian_application_catalog
+    fail_msg: "Unsupported Debian application: {{ item }}"
+  loop: "{{ dotfiles_selected_apps }}"
+
+- name: Start with explicitly selected Debian applications
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: "{{ dotfiles_selected_apps | list }}"
+    dotfiles_profile_features: "{{ debian_application_profiles[dotfiles_profile] }}"
+
+- name: Add applications from the Debian profile
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: >-
+      {{ dotfiles_resolved_applications + debian_application_groups[item] }}
+  loop: "{{ debian_application_profiles[dotfiles_profile].groups }}"
+
+- name: Include the plugin manager required by the shipped tmux configuration
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: "{{ dotfiles_resolved_applications + ['tmux-plugin-manager'] }}"
+  when: dotfiles_resolved_applications | intersect(['tmux', 'herdr']) | length > 0
+
+- name: Include the shell selected by the shipped tmux configuration
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: "{{ dotfiles_resolved_applications + ['fish'] }}"
+  when: dotfiles_resolved_applications | intersect(['tmux', 'tmux-plugin-manager', 'herdr']) | length > 0
+
+- name: Include Fish's configured native file opener
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: "{{ dotfiles_resolved_applications + ['neovim', 'nnn'] }}"
+  when: "'fish' in dotfiles_resolved_applications"
+
+- name: Include Neovim picker and parser dependencies
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: >-
+      {{ dotfiles_resolved_applications + ['nnn', 'fd', 'ripgrep', 'tree-sitter-cli'] }}
+  when: "'neovim' in dotfiles_resolved_applications"
+
+- name: Include tmux for TPM and Herdr
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: "{{ dotfiles_resolved_applications + ['tmux'] }}"
+  when: dotfiles_resolved_applications | intersect(['tmux-plugin-manager', 'herdr']) | length > 0
+
+- name: Include Git for configured bridge and repository consumers
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: "{{ dotfiles_resolved_applications + ['git'] }}"
+  when: >-
+    dotfiles_resolved_applications | intersect(['bash', 'fish', 'neovim', 'herdr',
+    'tmux-plugin-manager', 'lazygit', 'github-cli', 'claude-code',
+    'github-copilot-cli', 'opencode', 'omp']) | length > 0
+
+- name: Include the Docker terminal interface
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: "{{ dotfiles_resolved_applications + ['lazydocker'] }}"
+  when: "'docker' in dotfiles_resolved_applications"
+
+- name: Normalize Debian applications and initialize package selection
+  ansible.builtin.set_fact:
+    dotfiles_resolved_applications: "{{ dotfiles_resolved_applications | unique | sort }}"
+    debian_selected_apt_packages: "{{ debian_base_packages | list }}"
+
+- name: Resolve selected Debian packages
+  ansible.builtin.set_fact:
+    debian_selected_apt_packages: >-
+      {{ debian_selected_apt_packages + debian_application_catalog[item].apt_packages }}
+  loop: "{{ dotfiles_resolved_applications }}"
+
+- name: Read the target user's existing account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ dotfiles_user }}"
+
+- name: Require the target user's actual home directory
+  ansible.builtin.assert:
+    that:
+      - dotfiles_home == ansible_facts.getent_passwd[dotfiles_user][4]
+      - dotfiles_home.startswith('/')
+      - dotfiles_home != '/'
+    fail_msg: dotfiles_home must match the existing target account's non-root home path.
+
+- name: Install selected Debian packages and required GNU utilities
+  ansible.builtin.apt:
+    name: "{{ debian_selected_apt_packages | unique | sort }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+
+- name: Create root-owned installation directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - /opt/dots
+    - /var/cache/dots
+    - /usr/local/bin
+
+- name: Create user-owned local and configuration directories
+  ansible.builtin.file:
+    path: "{{ dotfiles_home }}/{{ item }}"
+    state: directory
+    owner: "{{ dotfiles_user }}"
+    group: "{{ ansible_facts.getent_passwd[dotfiles_user][2] }}"
+    mode: '0755'
+  loop:
+    - .cache
+    - .cache/dots
+    - .config
+    - .local
+    - .local/bin
+    - .local/share
+
+- name: Install selected pinned ARM64 releases
+  ansible.builtin.include_tasks: release.yml
+  vars:
+    debian_artifact: "{{ debian_release_artifacts[debian_release_app] }}"
+    debian_artifact_dir: >-
+      /opt/dots/{{ debian_release_app }}-{{ debian_release_artifacts[debian_release_app].version }}
+  loop: "{{ dotfiles_resolved_applications | intersect(debian_release_artifacts.keys() | list) | sort }}"
+  loop_control:
+    loop_var: debian_release_app
+    label: "{{ debian_release_app }}"
+
+- name: Install the fixed nnn native preview release
+  ansible.builtin.include_tasks: nnn.yml
+  when: "'nnn' in dotfiles_resolved_applications"
+
+- name: Expose conventional fd and bat command names
+  ansible.builtin.file:
+    src: "{{ item.src }}"
+    dest: "/usr/local/bin/{{ item.app }}"
+    state: link
+    owner: root
+    group: root
+  loop:
+    - {app: fd, src: /usr/bin/fdfind}
+    - {app: bat, src: /usr/bin/batcat}
+  when: item.app in dotfiles_resolved_applications
+
+- name: Create TPM's expected user plugin directory
+  ansible.builtin.file:
+    path: "{{ dotfiles_home }}/{{ item }}"
+    state: directory
+    owner: "{{ dotfiles_user }}"
+    group: "{{ ansible_facts.getent_passwd[dotfiles_user][2] }}"
+    mode: '0755'
+  loop:
+    - .tmux
+    - .tmux/plugins
+  when: "'tmux-plugin-manager' in dotfiles_resolved_applications"
+
+- name: Install TPM at the path used by the shipped tmux configuration
+  ansible.builtin.git:
+    repo: https://github.com/tmux-plugins/tpm.git
+    dest: "{{ dotfiles_home }}/.tmux/plugins/tpm"
+    version: "{{ debian_tpm_revision }}"
+  become: true
+  become_user: "{{ dotfiles_user }}"
+  environment:
+    HOME: "{{ dotfiles_home }}"
+  when: "'tmux-plugin-manager' in dotfiles_resolved_applications"
+
+- name: Register Fish as an allowed login shell
+  ansible.builtin.lineinfile:
+    path: /etc/shells
+    line: /usr/bin/fish
+    state: present
+  when: "'fish' in dotfiles_resolved_applications"
+
+- name: Set Fish as the target user's login shell
+  ansible.builtin.user:
+    name: "{{ dotfiles_user }}"
+    shell: /usr/bin/fish
+  when: "'fish' in dotfiles_resolved_applications"
+
+- name: Register the global .NET runtime location
+  when: "'dotnet-sdk' in dotfiles_resolved_applications"
+  block:
+    - name: Create the .NET discovery directory
+      ansible.builtin.file:
+        path: /etc/dotnet
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Publish the .NET runtime location for framework-dependent apphosts
+      ansible.builtin.copy:
+        content: "/opt/dots/dotnet-sdk-{{ debian_release_artifacts['dotnet-sdk'].version }}\n"
+        dest: "/etc/dotnet/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - install_location
+        - install_location_arm64
+
+- name: Enable Docker and grant the target user access
+  when: "'docker' in dotfiles_resolved_applications"
+  block:
+    - name: Enable Docker at boot
+      ansible.builtin.systemd_service:
+        name: docker.service
+        enabled: true
+
+    - name: Add the user to the Docker group
+      ansible.builtin.user:
+        name: "{{ dotfiles_user }}"
+        groups: docker
+        append: true
+
+    - name: Try starting Docker in the current session
+      block:
+        - name: Start Docker
+          ansible.builtin.systemd_service:
+            name: docker.service
+            state: started
+      rescue:
+        - name: Record a Docker service requiring attention after reboot
+          ansible.builtin.set_fact:
+            debian_services_needing_reboot: [docker.service]
+
+        - name: Report the Docker startup failure without hiding it
+          ansible.builtin.debug:
+            msg: >-
+              Docker is installed and enabled but could not start:
+              {{ ansible_failed_result.msg | default(ansible_failed_result) }}.
+              Reboot, then inspect systemctl status docker.service if needed.

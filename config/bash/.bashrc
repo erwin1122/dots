@@ -19,7 +19,9 @@ alias ls='ls -a --color=auto'
 alias ll='ls -l -a --color=auto'
 alias grep='grep --color=auto'
 alias lg='lazygit'
-alias gg='cd /mnt/c/git'
+if [[ -d /mnt/c/git ]]; then
+  alias gg='cd /mnt/c/git'
+fi
 
 # Prompt
 PS1='[\u@\h \W]\$ '

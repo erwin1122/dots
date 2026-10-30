@@ -47,6 +47,28 @@
   register: configs_files
   changed_when: false
 
+# Keep one shared Herdr configuration, resolving its Windows-only worktree root on Debian.
+- name: Create the host-resolved configuration directory
+  ansible.builtin.file:
+    path: "{{ dotfiles_home }}/.cache/dots/generated"
+    state: directory
+    mode: "0755"
+  become: "{{ ansible_facts['user_id'] != dotfiles_user }}"
+  become_user: "{{ dotfiles_user }}"
+  when: ansible_facts['os_family'] == 'Debian' and 'herdr' in configs_active_apps
+
+- name: Resolve Herdr worktrees to the Debian user's home
+  ansible.builtin.copy:
+    content: >-
+      {{ lookup('file', dotfiles_config_dir ~ '/herdr/.config/herdr/config.toml', rstrip=false)
+         | replace('directory = "/mnt/c/git/.worktrees"',
+                   'directory = "~/.local/share/herdr/worktrees"') }}
+    dest: "{{ dotfiles_home }}/.cache/dots/generated/herdr.toml"
+    mode: "0644"
+  become: "{{ ansible_facts['user_id'] != dotfiles_user }}"
+  become_user: "{{ dotfiles_user }}"
+  when: ansible_facts['os_family'] == 'Debian' and 'herdr' in configs_active_apps
+
 - name: Build the per-file link mappings
   ansible.builtin.set_fact:
     configs_link_mappings: >-
@@ -55,7 +77,10 @@
         {%- set app_dir = dotfiles_config_dir ~ '/' ~ result.item ~ '/' -%}
         {%- for entry in result.files | default([]) -%}
           {{- mappings.append({
-                'src': entry.path,
+                'src': ((dotfiles_home ~ '/.cache/dots/generated/herdr.toml')
+                        if (ansible_facts['os_family'] == 'Debian'
+                            and entry.path == dotfiles_config_dir ~ '/herdr/.config/herdr/config.toml')
+                        else entry.path),
                 'dest': dotfiles_home ~ '/'
                         ~ (entry.path | replace(app_dir, '', 1)) }) -}}
         {%- endfor -%}
@@ -165,6 +190,7 @@
 
 - name: Register herdr plugins and reload a running server
   ansible.builtin.shell:
+    executable: /bin/bash
     cmd: |
       set -euo pipefail
       herdr_bin="$(command -v herdr || true)"

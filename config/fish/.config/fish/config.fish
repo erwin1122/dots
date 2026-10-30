@@ -47,7 +47,9 @@ alias ll 'ls -l -a --color=auto'
 alias grep 'grep --color=auto'
 alias lg 'lazygit'
 alias cl 'clear'
-alias gg 'cd /mnt/c/git'
+if test -d /mnt/c/git
+    alias gg 'cd /mnt/c/git'
+end
 
 # Environment variables
 # A: confirm unique directory matches; c: run the nvim opener in the terminal.

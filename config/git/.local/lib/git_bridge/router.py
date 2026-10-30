@@ -513,6 +513,9 @@ def run_child(argv: list[str], cwd: str, env: dict[str, str], mode: str | None) 
 def main() -> None:
     try:
         original = sys.argv[1:]
+        # Outside WSL, even /mnt/c is an ordinary Linux mount, not a Windows drive.
+        if "microsoft" not in os.uname().release.lower():
+            os.execv(LINUX_GIT, [LINUX_GIT, *original])
         env = os.environ.copy()
         invocation = parse_invocation(original, os.getcwd(), env)
         if not _MOUNT.match(repository_location(invocation)):

@@ -1,0 +1,67 @@
+---
+- name: "Create the versioned {{ debian_release_app }} directory"
+  ansible.builtin.file:
+    path: "{{ debian_artifact_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: "Download the verified {{ debian_release_app }} ARM64 archive"
+  ansible.builtin.get_url:
+    url: "{{ debian_artifact.url }}"
+    checksum: "{{ debian_artifact.checksum }}"
+    dest: "/var/cache/dots/{{ debian_release_app }}-{{ debian_artifact.version }}-{{ debian_artifact.url | basename }}"
+    owner: root
+    group: root
+    mode: '0644'
+    timeout: 300
+  register: debian_release_download
+  when: debian_artifact.archive
+
+- name: "Extract the complete {{ debian_release_app }} distribution"
+  ansible.builtin.unarchive:
+    src: "/var/cache/dots/{{ debian_release_app }}-{{ debian_artifact.version }}-{{ debian_artifact.url | basename }}"
+    dest: "{{ debian_artifact_dir }}"
+    remote_src: true
+    owner: root
+    group: root
+    # A completion marker avoids accepting partially extracted runtime trees.
+    creates: "{{ omit if debian_release_download.changed else debian_artifact_dir ~ '/.extracted' }}"
+  when: debian_artifact.archive
+
+- name: "Record the completed {{ debian_release_app }} extraction"
+  ansible.builtin.copy:
+    content: "{{ debian_artifact.checksum }}\n"
+    dest: "{{ debian_artifact_dir }}/.extracted"
+    owner: root
+    group: root
+    mode: '0644'
+  when: debian_artifact.archive
+
+- name: "Download the verified standalone {{ debian_release_app }} ARM64 binary"
+  ansible.builtin.get_url:
+    url: "{{ debian_artifact.url }}"
+    checksum: "{{ debian_artifact.checksum }}"
+    dest: "{{ debian_artifact_dir }}/{{ debian_artifact.executable }}"
+    owner: root
+    group: root
+    mode: '0755'
+    timeout: 300
+  when: not debian_artifact.archive
+
+- name: "Set executable permissions for {{ debian_release_app }}"
+  ansible.builtin.file:
+    path: "{{ debian_artifact_dir }}/{{ debian_artifact.executable }}"
+    state: file
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: "Expose {{ debian_artifact.command }} on the system PATH"
+  ansible.builtin.file:
+    src: "{{ debian_artifact_dir }}/{{ debian_artifact.executable }}"
+    dest: "/usr/local/bin/{{ debian_artifact.command }}"
+    state: link
+    owner: root
+    group: root

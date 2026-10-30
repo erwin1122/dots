@@ -1,0 +1,222 @@
+---
+# Debian 13 (trixie), aarch64 only. Keep the Arch catalog independent.
+dotfiles_profile: server
+
+debian_base_packages:
+  - ca-certificates
+  - curl
+  - coreutils
+  - diffutils
+  - findutils
+  - gawk
+  - grep
+  - gzip
+  - less
+  - ncurses-bin
+  - procps
+  - sed
+  - tar
+  - sudo
+  - unzip
+  - util-linux
+  - xz-utils
+
+debian_application_catalog:
+  bash:
+    apt_packages: [bash, bash-completion]
+  fish:
+    apt_packages: [fish, python3]
+  tmux:
+    apt_packages: [tmux, python3]
+  tmux-plugin-manager:
+    apt_packages: []
+  fzf:
+    apt_packages: [fzf]
+  fd:
+    apt_packages: [fd-find]
+  ripgrep:
+    apt_packages: [ripgrep]
+  bat:
+    apt_packages: [bat]
+  eza:
+    apt_packages: [eza]
+  btop:
+    apt_packages: [btop]
+  fastfetch:
+    apt_packages: [fastfetch]
+  zoxide:
+    apt_packages: [zoxide]
+  starship:
+    apt_packages: [starship]
+  lazygit:
+    apt_packages: [lazygit]
+  tldr:
+    apt_packages: [tealdeer]
+  neovim:
+    # LuaSnip native builds, Markdown Preview, and Mason tools.
+    apt_packages: [build-essential, pkg-config, nodejs, npm, python3, python3-venv, file, xdg-utils]
+  git:
+    apt_packages: [git, python3]
+  github-cli:
+    apt_packages: [gh]
+  clang:
+    apt_packages: [clang]
+  rust:
+    apt_packages: [rustc, cargo, build-essential, pkg-config, libssl-dev]
+  dotnet-sdk:
+    apt_packages: [libc6, libgcc-s1, libgssapi-krb5-2, libicu76, libssl3t64, libstdc++6, zlib1g]
+  luarocks:
+    apt_packages: [luarocks, liblua5.1-0-dev, build-essential]
+  mise:
+    apt_packages: []
+  tree-sitter-cli:
+    apt_packages: [build-essential]
+  docker:
+    # Debian's docker-compose package is Compose v2 on trixie.
+    apt_packages: [docker.io, docker-cli, docker-compose]
+  lazydocker:
+    apt_packages: []
+  claude-code:
+    apt_packages: [libstdc++6, ripgrep]
+  github-copilot-cli:
+    apt_packages: [libstdc++6]
+  opencode:
+    apt_packages: [libstdc++6]
+  herdr:
+    apt_packages: [jq, python3]
+  omp:
+    apt_packages: [libstdc++6]
+  nnn:
+    apt_packages: [build-essential, pkg-config, libncurses-dev, file, xdg-utils]
+
+debian_application_groups:
+  shell-cli:
+    - bash
+    - fish
+    - tmux
+    - tmux-plugin-manager
+    - fzf
+    - fd
+    - ripgrep
+    - bat
+    - eza
+    - btop
+    - fastfetch
+    - zoxide
+    - starship
+    - lazygit
+    - tldr
+    - nnn
+  development:
+    - neovim
+    - git
+    - github-cli
+    - clang
+    - rust
+    - dotnet-sdk
+    - luarocks
+    - mise
+    - tree-sitter-cli
+  containers:
+    - docker
+  ai-tools:
+    - claude-code
+    - github-copilot-cli
+    - opencode
+    - herdr
+    - omp
+
+debian_application_profiles:
+  server:
+    desktop: false
+    caelestia: false
+    groups: [shell-cli, development, containers, ai-tools]
+  custom:
+    desktop: false
+    caelestia: false
+    groups: []
+
+# Pinned upstream ARM64 assets; SHA256 values are published GitHub release
+# asset digests, except Claude (official manifest) and .NET (official SHA512).
+# Preserve entire archives: Neovim needs its runtime beside bin/nvim.
+debian_release_artifacts:
+  neovim:
+    version: '0.12.6'
+    url: https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-linux-arm64.tar.gz
+    checksum: sha256:8f1f64a0bdb97247034038c3823c6cbad5bdf9ecd5751b85494b71c3ee04c815
+    archive: true
+    executable: nvim-linux-arm64/bin/nvim
+    command: nvim
+  lazydocker:
+    version: '0.25.2'
+    url: https://github.com/jesseduffield/lazydocker/releases/download/v0.25.2/lazydocker_0.25.2_Linux_arm64.tar.gz
+    checksum: sha256:005c38b685aaa557e7d646d83a3dadb5024340eeed8c6a2e1949eee6f530de23
+    archive: true
+    executable: lazydocker
+    command: lazydocker
+  mise:
+    version: '2026.10.23'
+    url: https://github.com/jdx/mise/releases/download/v2026.10.23/mise-v2026.10.23-linux-arm64
+    checksum: sha256:7a4032ee0f637e2333b78ef937bdffc90efed799a4a85fa64c393799cc428731
+    archive: false
+    executable: mise
+    command: mise
+  tree-sitter-cli:
+    version: '0.27.1'
+    url: https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.1/tree-sitter-cli-linux-arm64.zip
+    checksum: sha256:3c0d0113cae3fea36f2336c271cbdacbcdb349edb006319155652b9386803c55
+    archive: true
+    executable: tree-sitter
+    command: tree-sitter
+  dotnet-sdk:
+    version: '10.0.403'
+    url: https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-linux-arm64.tar.gz
+    checksum: sha512:0966aa2b70f4677b8319be9df447a78a0dcd6164836425b55a68fd714f4023feb87b4cac21b9a996b79472ad54487cd0adcd2a9dfd570e2b2a1d26423a2baa9b
+    archive: true
+    executable: dotnet
+    command: dotnet
+  claude-code:
+    version: '2.1.314'
+    url: https://downloads.claude.ai/claude-code-releases/2.1.314/linux-arm64/claude
+    checksum: sha256:a66c0a8f5d0c87a439953d797985192bbcbaefbce2e0d7b2eaa8df30ef0f3ef2
+    archive: false
+    executable: claude
+    command: claude
+  github-copilot-cli:
+    version: '1.0.105'
+    url: https://github.com/github/copilot-cli/releases/download/v1.0.105/copilot-linux-arm64.tar.gz
+    checksum: sha256:e7b488cc04ac3e2ed800e1bf0aace33ada42dcf167529b3d2f48a61e1535a847
+    archive: true
+    executable: copilot
+    command: copilot
+  opencode:
+    version: '1.19.5'
+    url: https://github.com/anomalyco/opencode/releases/download/v1.19.5/opencode-linux-arm64.tar.gz
+    checksum: sha256:fae5be262d693b7c5e562856cc473e59e741772936db0c0600ac0d5ed5bd088b
+    archive: true
+    executable: opencode
+    command: opencode
+  herdr:
+    version: '0.9.5'
+    url: https://github.com/herdrdev/herdr/releases/download/v0.9.5/herdr-linux-aarch64
+    checksum: sha256:17d7536f2da50859523680ef279dffcac8e4a235f4e46fe8da6c2ec44141897c
+    archive: false
+    executable: herdr
+    command: herdr
+  omp:
+    version: '18.14.0'
+    url: https://github.com/can1357/oh-my-pi/releases/download/v18.14.0/omp-linux-arm64
+    checksum: sha256:dba8d170499709bc87359e02e677821aa76a6ef998ca0254578fe4ea07aff5bc
+    archive: false
+    executable: omp
+    command: omp
+
+# TPM has no release assets; use an immutable upstream commit in the user path.
+debian_tpm_revision: e261deb1b47614eed3400089ce7197dc68acc4eb
+
+# v5.3 is required for native preview; its release has a preview allocation bug.
+# This upstream revision fixes it without carrying a downstream patch.
+debian_nnn_version: '5.3'
+debian_nnn_revision: 8b3c7ba77aac505d6fcb6bd35e1390710c2afd1d
+debian_nnn_url: https://github.com/jarun/nnn/archive/8b3c7ba77aac505d6fcb6bd35e1390710c2afd1d.tar.gz
+debian_nnn_checksum: sha256:b0ea6c782246a773528df29e7717116c871ac03db71b04dde825d15674a81ef5

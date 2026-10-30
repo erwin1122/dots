@@ -1,0 +1,56 @@
+---
+- name: Build the Debian ARM64 server
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: false
+  vars_files:
+    - ../group_vars/all.yml
+    - ../group_vars/Debian.yml
+
+  pre_tasks:
+    - name: Verify root provisioning context
+      ansible.builtin.command:
+        cmd: id -u
+      register: debian_provisioning_user_id
+      changed_when: false
+      check_mode: false
+      tags: always
+
+    - name: Require root provisioning context
+      ansible.builtin.assert:
+        that: debian_provisioning_user_id.stdout == "0"
+        fail_msg: >-
+          Run the bootstrap script as your normal user; it runs Ansible as root
+          to install system packages.
+      tags: always
+
+    - name: Require Debian 13 on ARM64
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == "Debian"
+          - ansible_facts.distribution_major_version == "13"
+          - ansible_facts.architecture == "aarch64"
+        fail_msg: >-
+          This playbook supports Debian 13 (trixie) on aarch64/ARM64 only.
+      tags: always
+
+    - name: Read the Debian userspace architecture
+      ansible.builtin.command:
+        cmd: dpkg --print-architecture
+      register: debian_userspace_architecture
+      changed_when: false
+      check_mode: false
+      tags: always
+
+    - name: Require ARM64 userspace as well as an ARM64 kernel
+      ansible.builtin.assert:
+        that: debian_userspace_architecture.stdout == "arm64"
+        fail_msg: A 32-bit userspace on an ARM64 kernel is not supported.
+      tags: always
+
+  roles:
+    - role: debian_applications
+      tags: [applications]
+    - role: configs
+      tags: [configs]

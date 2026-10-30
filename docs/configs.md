@@ -5,6 +5,27 @@ your home directory by the `configs` Ansible role. This file is the overview:
 which applications have managed configuration, where the source lives, and
 where it lands on the target system.
 
+## Native Debian server compatibility
+
+The Debian server playbook reuses the shared configurations rather than
+maintaining a second set. Git routing uses `/usr/bin/git` directly outside
+WSL, including paths under `/mnt/c`. The `gg` alias is only defined when
+`/mnt/c/git` exists.
+
+Markdown Preview uses the Windows browser launcher only when `cmd.exe` is
+available; otherwise it keeps the plugin's native opener and prints the
+preview URL. Its image path follows `~/denkarium`, not a fixed username.
+A headless server still needs a client browser/network access to view a preview.
+
+Herdr's shared source retains its WSL worktree directory. On Debian only,
+the configs role resolves that setting to `~/.local/share/herdr/worktrees`
+in `~/.cache/dots/generated/herdr.toml` and links the active config to that
+generated file. Edit the shared source in `config/herdr/` and rerun the
+configs role to regenerate it; the other Herdr settings are unchanged.
+The plugin-registration script explicitly uses Bash, including on Debian
+where `/bin/sh` is Dash.
+
+
 ## Neovim search layout
 
 Snacks Picker replaces Telescope for searches, LSP navigation, Neogit selection,
