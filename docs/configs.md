@@ -330,10 +330,12 @@ No second Markdown renderer or relative-number toggle is added.
 
 ### nnn picker and text preview
 
-Fish and Bash use `NNN_OPTS=dHA`: `/` filters without automatically entering
+Fish and Bash use `NNN_OPTS=dHAc`: `/` filters without automatically entering
 a unique matching directory; Enter confirms. `q` is ordinary text in the filter
 and closes the current context during navigation, following native nnn behavior.
 Ctrl+C remains unchanged; Esc Esc leaves Neovim terminal mode as before.
+The `c` flag runs `NNN_OPENER=nvim` as a terminal application, including for
+JSON (`application/json`) and other files not classified as `text/*`.
 
 Automatic preview lives entirely in the application configurations:
 - Fish's `functions/nnn.fish` runs the packaged nnn through an inline Python 3

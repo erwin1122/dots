@@ -50,8 +50,8 @@ alias cl 'clear'
 alias gg 'cd /mnt/c/git'
 
 # Environment variables
-# A: require confirmation for unique directory matches; P toggles native preview (nnn 5.3+).
-set -gx NNN_OPTS "dHA"
+# A: confirm unique directory matches; c: run the nvim opener in the terminal.
+set -gx NNN_OPTS "dHAc"
 set -gx NNN_OPENER "nvim"
 set -gx EDITOR "nvim"
 set -gx VISUAL "nvim"

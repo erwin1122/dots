@@ -30,8 +30,8 @@ if [ -z "$TMUX" ] && [ -t 1 ]; then
 fi
 
 # Variable exports
-# A: require confirmation for unique directory matches; P toggles native preview (nnn 5.3+).
-export NNN_OPTS="dHA"
+# A: confirm unique directory matches; c: run the nvim opener in the terminal.
+export NNN_OPTS="dHAc"
 export NNN_OPENER="nvim"
 export EDITOR="nvim"
 export VISUAL="nvim"
