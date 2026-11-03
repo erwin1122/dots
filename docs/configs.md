@@ -48,6 +48,35 @@ Restart Neovim after saving or recovering any work in existing sessions to
 apply the configuration consistently. Do not delete old swap files until
 their recoverable contents are no longer needed.
 
+## Oracle SQL file types
+
+The central `vim.filetype.add` mapping recognizes these source extensions as
+`sql`, in lowercase and uppercase, before plugins load:
+
+| Source kind | Extensions |
+|---|---|
+| SQL / PL/SQL scripts | `.sql`, `.pls`, `.plsql` |
+| Procedures, functions, triggers | `.prc`, `.fnc`, `.trg` |
+| Package specifications | `.pks`, `.spc` |
+| Package bodies / combined packages | `.pkb`, `.bdy`, `.pck` |
+| Object type specifications / bodies | `.tps`, `.tpb` |
+| Views | `.vw` |
+
+The mapping also applies to Diffview revision buffers. Neovim's built-in SQL
+syntax uses Oracle by default; no additional parser or language server is
+installed for these mappings. Ambiguous suffixes such as `.typ` (Typst) and
+`.tab` retain their existing detection.
+
+Recognizing a buffer as SQL can also start any already configured SQL language
+servers. A `sqlls` startup failure is separate from syntax highlighting and is
+not suppressed or repaired by this filetype mapping.
+
+## XAML file types
+
+`.xaml` and `.XAML` are explicitly recognized as `xml`, using Neovim's built-in
+XML syntax in regular files and Diffview revisions. This does not install or
+configure a XAML language server.
+
 ## Neovim search layout
 
 Snacks Picker replaces Telescope for searches, LSP navigation, Neogit selection,

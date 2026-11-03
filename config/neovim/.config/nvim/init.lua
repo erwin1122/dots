@@ -4,6 +4,22 @@ vim.g.maplocalleader = ' '
 
 vim.g.have_nerd_font = true
 
+-- Oracle source exports use object-specific suffixes; SQL syntax defaults to Oracle.
+-- Register before plugins so regular files and Diffview revisions share detection.
+local oracle_extensions = {}
+for _, extension in ipairs {
+  'sql', 'pls', 'plsql',
+  'prc', 'fnc', 'trg',
+  'pks', 'pkb', 'pck', 'spc', 'bdy',
+  'tps', 'tpb', 'vw',
+} do
+  oracle_extensions[extension] = 'sql'
+  oracle_extensions[extension:upper()] = 'sql'
+end
+vim.filetype.add { extension = oracle_extensions }
+-- XAML uses XML syntax, including in historical Diffview buffers.
+vim.filetype.add { extension = { xaml = 'xml', XAML = 'xml' } }
+
 vim.o.number = true
 vim.o.relativenumber = true
 vim.o.mouse = 'a'
