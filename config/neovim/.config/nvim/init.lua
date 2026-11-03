@@ -257,8 +257,12 @@ vim.api.nvim_create_autocmd('BufWinEnter', {
   callback = function(event)
     local win = vim.api.nvim_get_current_win()
     local info = vim.fn.getwininfo(win)[1]
-    -- Location lists belong to their editing window, not to the full editor.
-    if not info or info.quickfix ~= 1 or info.loclist == 1 then
+    if not info or info.quickfix ~= 1 then
+      return
+    end
+    vim.wo[win].wrap = false
+    -- Location lists also stay unwrapped, but keep their window-local placement.
+    if info.loclist == 1 then
       return
     end
     -- :copen finishes its own sizing after BufWinEnter, including on reopen.

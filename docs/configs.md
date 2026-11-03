@@ -287,6 +287,31 @@ file. `g?` opens context help; `:DiffviewClose` closes the view.
 In Normal mode, `<leader>wQ` runs `:tabclose` to close the entire current tab,
 including all its Diffview windows. `<leader>wq` continues to close just one window.
 
+Diffview code windows start with soft wrapping disabled, also when selecting
+another file. `<leader>tw` works from the code windows, file panel, and history
+panel, setting all diff code windows in that tab to the same wrap state.
+From a panel, the first diff window supplies the current state; the panel's
+own wrapping is never changed. Other tabs are unaffected. Outside Diffview
+the shortcut still toggles only the current window.
+Both revision and worktree windows use native `foldtext()` so closed folds
+show their line count consistently.
+
+Normal comparisons (`<leader>gd`, Neogit's `dw`, or `:DiffviewOpen`) also start
+with every code fold open, including when selecting another file. In their
+code windows and file panel, `<leader>n` / `<leader>p` navigate changed hunks
+instead of quickfix entries. The file panel also forwards `]c` / `[c` and
+`zR` / `zM` to the code windows without moving panel focus.
+The last focused diff code window is the navigation target; before one is
+selected, the layout's main window (normally the worktree) is used.
+
+File-history views (`<leader>gh`) keep their existing initial fold levels,
+quickfix navigation, and the history panel's `zR` / `zM` commit-fold actions.
+Actual quickfix windows retain quickfix shortcuts even inside a comparison
+tab. Use `zM` in a normal comparison to fold unchanged context on demand.
+
+Quickfix and location-list windows also open without wrapping, including on
+reopen. Their existing placement and sizing rules remain unchanged.
+
 Native diff-mode remains applicable:
 
 | Key/command | Meaning |
@@ -295,6 +320,9 @@ Native diff-mode remains applicable:
 | `do` / `:diffget` | Obtain the other buffer's hunk in the current buffer |
 | `dp` / `:diffput` | Put the current buffer's hunk into the other buffer |
 | `:diffupdate` | Recalculate the comparison |
+| `zR` / `zM` | Open / close all folds from a diff code window; native diff folds stay synchronized |
+| `zh` / `zl` | Scroll horizontally left / right without wrapping |
+| `zH` / `zL` | Scroll horizontally left / right by half a window |
 
 `do`/`dp` change buffers, not just the display. For an unstaged comparison, left
 is the index and right is the working tree; for a staged comparison, left is
