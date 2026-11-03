@@ -50,8 +50,6 @@ return {
           },
         },
       }
-
-      vim.o.autoread = true
     end,
   },
 }

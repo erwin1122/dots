@@ -26,6 +26,28 @@ The plugin-registration script explicitly uses Bash, including on Debian
 where `/bin/sh` is Dash.
 
 
+## Neovim external file changes
+
+Swap files are disabled centrally; existing recovery files are not deleted.
+Persistent undo remains enabled, but it does not replace crash recovery for
+unsaved edits.
+
+`autoread` allows unmodified buffers to adopt externally saved versions.
+`FocusGained` and `BufEnter` run `checktime`, so returning to the editor or a
+buffer checks for changes even without filesystem watcher support. Nested
+reload events remain enabled for renderers and a scheduled
+`External file change: …` notification.
+
+Modified buffers retain Neovim's native conflict warning and are not forcibly
+reloaded. No `FileChangedShell` handler suppresses that warning. Save local
+work separately before deliberately reloading with `:edit!`; that command
+discards local edits. This is external-change detection, not live merging or
+collaborative editing.
+
+Restart Neovim after saving or recovering any work in existing sessions to
+apply the configuration consistently. Do not delete old swap files until
+their recoverable contents are no longer needed.
+
 ## Neovim search layout
 
 Snacks Picker replaces Telescope for searches, LSP navigation, Neogit selection,

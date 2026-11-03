@@ -19,6 +19,9 @@ vim.opt.expandtab = true
 vim.opt.tabstop = 4
 vim.opt.shiftwidth = 2
 vim.o.undofile = true
+-- Use disk-change checks instead of swap files; undo history is not crash recovery.
+vim.o.swapfile = false
+vim.o.autoread = true
 vim.o.ignorecase = true
 vim.o.smartcase = true
 vim.o.signcolumn = 'yes'
@@ -206,6 +209,28 @@ vim.api.nvim_create_autocmd('TextYankPost', {
   group = vim.api.nvim_create_augroup('dotfiles-highlight-yank', { clear = true }),
   callback = function()
     vim.hl.on_yank()
+  end,
+})
+
+local file_reload_group = vim.api.nvim_create_augroup('dotfiles-file-reload', { clear = true })
+vim.api.nvim_create_autocmd({ 'FocusGained', 'BufEnter' }, {
+  desc = 'Check for external changes without discarding modified buffers',
+  group = file_reload_group,
+  -- Allow reload events to reach renderers and the notification below.
+  nested = true,
+  callback = function()
+    -- Keep Neovim's native conflict handling; never force :edit! or override FileChangedShell.
+    vim.cmd 'checktime'
+  end,
+})
+vim.api.nvim_create_autocmd('FileChangedShellPost', {
+  desc = 'Report externally changed files after native reload or conflict handling',
+  group = file_reload_group,
+  callback = function(event)
+    local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(event.buf), ':~:.')
+    vim.schedule(function()
+      vim.notify('External file change: ' .. name, vim.log.levels.INFO)
+    end)
   end,
 })
 
