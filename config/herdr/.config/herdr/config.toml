@@ -10,7 +10,9 @@ new_worktree = "prefix+shift+w"
 rename_tab = "prefix+t"
 rename_workspace = "prefix+shift+t"
 new_tab = "prefix+n"
-next_tab = "prefix+c"
+# Enter scrollback/copy mode from the home row; keep the original bracket shortcut.
+next_tab = ""
+copy_mode = ["prefix+[", "prefix+c"]
 new_workspace = "prefix+shift+n"
 split_horizontal = "prefix+h"
 split_vertical = "prefix+v"

@@ -468,8 +468,8 @@ before its exports uses Fish's `NNN_OPTS` setting.
 
 ### Herdr pane navigation
 
-`Ctrl+a` is the prefix. After it, `n` creates a new tab, `Shift+n` creates a
-new workspace, and `c` switches to the next tab (swapped from the defaults).
+`Ctrl+a` is the prefix. After it, `n` creates a new tab and `Shift+n` creates a
+new workspace. `c` and `[` both enter copy mode; the next-tab shortcut is disabled.
 
 `Ctrl+h/j/k/l` invokes the bundled `vim-herdr-navigation` plugin directly,
 without the `Ctrl+a` prefix. If Herdr was already running when the config was
@@ -482,6 +482,14 @@ herdr server reload-config
 
 This applies the bindings without stopping pane processes. Do not use
 `herdr server stop` just to activate keybindings.
+
+In copy mode, `Ctrl+b` / `Ctrl+f` move by pages and `Ctrl+u` / `Ctrl+d` by
+half-pages. `q` exits without copying; `Esc` first clears an active selection
+or search before exiting. `Ctrl+a`, then `b`, still opens scrollback in the editor.
+Herdr 0.9.3 hardcodes copy-mode input handling and bypasses custom bindings
+there, so `Ctrl+c` cannot be configured as an exit key. No global `Ctrl+c`
+mapping is installed; process interruption outside copy mode is unchanged.
+
 
 ### Herdr last-tab and last-workspace navigation
 
