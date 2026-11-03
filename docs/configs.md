@@ -296,18 +296,37 @@ the shortcut still toggles only the current window.
 Both revision and worktree windows use native `foldtext()` so closed folds
 show their line count consistently.
 
+Diffview uses the theme's standard native diff colors, without custom
+backgrounds or side-specific color mappings. Enhanced highlighting stays
+disabled.
+
+Diffview windows use `fillchars` with `diff:~`: alignment placeholders appear
+as repeated `~~~~`, not `----`, using the standard `DiffDelete` highlight.
+Global `fillchars` and the single end-of-buffer `~` marker remain unchanged.
+
 Normal comparisons (`<leader>gd`, Neogit's `dw`, or `:DiffviewOpen`) also start
 with every code fold open, including when selecting another file. In their
 code windows and file panel, `<leader>n` / `<leader>p` navigate changed hunks
 instead of quickfix entries. The file panel also forwards `]c` / `[c` and
-`zR` / `zM` to the code windows without moving panel focus.
+`<leader>zR` / `<leader>zM` to the code windows without moving panel focus.
+Plain `zR` / `zM` in the file panel retain Diffview's native expand/collapse-all
+actions for the directory tree; in a code window they still control code folds.
 The last focused diff code window is the navigation target; before one is
 selected, the layout's main window (normally the worktree) is used.
+
+The normal file panel has a sticky, window-local winbar above its list.
+It displays added/deleted line counts for the file currently shown in the
+diff code windows, not the entry under the panel cursor. Counts follow file
+changes and remain visible during horizontal or vertical panel scrolling.
+Files without numstat data show `Keine Zeilenstatistik`, rather than misleading
+zero counts. The header survives reopening the panel and does not modify the
+global statusline, code-window winbars, or history-panel configuration.
 
 File-history views (`<leader>gh`) keep their existing initial fold levels,
 quickfix navigation, and the history panel's `zR` / `zM` commit-fold actions.
 Actual quickfix windows retain quickfix shortcuts even inside a comparison
-tab. Use `zM` in a normal comparison to fold unchanged context on demand.
+tab. Use `zM` in a code window or `<leader>zM` in the normal file panel to fold
+unchanged code context on demand.
 
 Quickfix and location-list windows also open without wrapping, including on
 reopen. Their existing placement and sizing rules remain unchanged.

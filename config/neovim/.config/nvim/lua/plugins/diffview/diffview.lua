@@ -115,6 +115,7 @@ return {
         -- Apply to each revision/worktree window, including after switching files.
         vim.wo.wrap = false
         vim.wo.foldtext = 'foldtext()'
+        vim.opt_local.fillchars:append { diff = '~' }
         if is_comparison(require('diffview.lib').get_current_view()) then
           -- Show all code on each new file; zM can still collapse unchanged context.
           vim.wo.foldlevel = 99
@@ -143,7 +144,12 @@ return {
     file_panel = {
       listing_style = 'tree',
       tree_options = { flatten_dirs = true, folder_statuses = 'only_folded' },
-      win_config = { position = 'left', width = 35 },
+      win_config = {
+        position = 'left',
+        width = 35,
+        -- A window-local header stays visible while the file list scrolls.
+        win_opts = { winbar = "%{%v:lua.require'diffview_stats'.winbar()%}" },
+      },
     },
     file_history_panel = {
       win_config = { position = 'bottom', height = 16 },
@@ -166,8 +172,8 @@ return {
         { 'n', '<leader>p', previous_change, { desc = 'Previous change in diff code' } },
         { 'n', ']c', next_change, { desc = 'Next change in diff code' } },
         { 'n', '[c', previous_change, { desc = 'Previous change in diff code' } },
-        { 'n', 'zR', function() comparison_command('zR') end, { desc = 'Open all code folds' } },
-        { 'n', 'zM', function() comparison_command('zM') end, { desc = 'Close all code folds' } },
+        { 'n', '<leader>zR', function() comparison_command('zR') end, { desc = 'Open all code folds' } },
+        { 'n', '<leader>zM', function() comparison_command('zM') end, { desc = 'Close all code folds' } },
         { 'n', '<leader>tw', toggle_diff_wrap, { desc = 'Toggle [W]rap in all diff windows' } },
       },
       file_history_panel = {
