@@ -77,6 +77,32 @@ not suppressed or repaired by this filetype mapping.
 XML syntax in regular files and Diffview revisions. This does not install or
 configure a XAML language server.
 
+## Neovim window resize mode
+
+`<leader>wr` enters a plugin-free resize mode for the current split. A
+non-focusable `RESIZE` hint sits at the bottom inside that split, follows its
+dimensions, and stays visible until the mode ends. In small splits the hint
+is clipped to fit rather than covering neighboring windows.
+Keys can be repeated or held without a prefix.
+
+| Key in resize mode | Effect |
+| --- | --- |
+| `h` / `l` | Shrink / grow width by 2 columns |
+| `j` / `k` | Shrink / grow height by 1 line |
+| `H` / `L` | Shrink / grow width by 10 columns |
+| `J` / `K` | Shrink / grow height by 5 lines |
+| `=` | Equalize split sizes |
+| `Esc`, `Ctrl+c`, `q` | Exit resize mode |
+
+Other keys also exit and are consumed, not executed. The mode reads keys
+directly rather than replacing mappings, so existing global and buffer-local
+bindings remain intact. Native split size limits still apply. Floating
+windows are not supported; terminal splits must first be in Normal mode.
+
+The former `<leader>wr` rotation moves to `<leader>wU` (down/right).
+`<leader>wR` still rotates up/left. Existing one-shot resize shortcuts remain
+available, and Which-Key discovers the new entry from its mapping description.
+
 ## Neovim search layout
 
 Snacks Picker replaces Telescope for searches, LSP navigation, Neogit selection,

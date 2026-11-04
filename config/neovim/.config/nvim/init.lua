@@ -170,7 +170,10 @@ vim.keymap.set('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right win
 vim.keymap.set('n', '<C-j>', '<C-w><C-j>', { desc = 'Move focus to the lower window' })
 vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper window' })
 
-vim.keymap.set('n', '<leader>wr', '<C-w>r', { desc = 'Rotate windows downwards/rightwards' })
+vim.keymap.set('n', '<leader>wr', function()
+  require('window_resize').start()
+end, { desc = '[R]esize mode' })
+vim.keymap.set('n', '<leader>wU', '<C-w>r', { desc = 'Rotate windows downwards/rightwards' })
 vim.keymap.set('n', '<leader>wR', '<C-w>R', { desc = 'Rotate windows upwards/leftwards' })
 vim.keymap.set('n', '<leader>wq', '<C-w>q', { desc = 'Quit the window' })
 vim.keymap.set('n', '<leader>wQ', '<cmd>tabclose<CR>', { desc = 'Close the tab page' })
