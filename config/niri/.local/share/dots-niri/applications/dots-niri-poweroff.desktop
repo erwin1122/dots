@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Power off
+Name[de]=Ausschalten
+Comment=Confirm powering off the computer
+Exec=/bin/sh -c "exec ~/.local/bin/dots-niri-session-menu poweroff"
+Icon=system-shutdown
+Terminal=false
+Categories=System;
+Keywords=shutdown;poweroff;power off;ausschalten;herunterfahren;session;sitzung;

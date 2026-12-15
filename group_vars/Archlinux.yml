@@ -6,16 +6,12 @@ arch_base_packages:
   - unzip
   - wget
   - xdg-user-dirs
-arch_desktop_packages:
+dotfiles_desktop: niri
+arch_nirimod_revision: 1638dca9e4193ae62dfae579c5855cb1d29bd6f1
+arch_desktop_common_packages:
   - brightnessctl
   - cliphist
   - grim
-  - hypridle
-  - hyprland
-  - hyprlock
-  - hyprpaper
-  - hyprpicker
-  - hyprsunset
   - networkmanager
   - noto-fonts
   - noto-fonts-cjk
@@ -31,11 +27,46 @@ arch_desktop_packages:
   - wireplumber
   - wl-clipboard
   - xdg-desktop-portal-gtk
-  - xdg-desktop-portal-hyprland
-  - ydotool
+arch_desktop_backend_packages:
+  niri:
+    - niri
+    - systemd
+    - util-linux
+    - waybar
+    - fuzzel
+    - mako
+    - swaylock
+    - swayidle
+    - swaybg
+    - xwayland-satellite
+    - xdg-utils
+    - kitty
+    - python
+    - python-gobject
+    - python-cairo
+    - gtk4
+    - libadwaita
+    - uv
+    - zenity
+    - jq
+    - playerctl
+    - gnome-keyring
+    - pavucontrol
+    - network-manager-applet
+    - xdg-desktop-portal-gnome
+  hyprland:
+    - hypridle
+    - hyprland
+    - hyprlock
+    - hyprpaper
+    - hyprpicker
+    - hyprsunset
+    - xdg-desktop-portal-hyprland
+    - ydotool
 arch_aur_packages:
   - caelestia-cli
   - caelestia-shell
+  - hyprmod
 arch_caelestia_disabled_components:
   - firefox
   - foot
@@ -179,6 +210,10 @@ arch_application_catalog:
     repo_packages: []
     aur_packages:
       - localsend-bin
+  nnn:
+    repo_packages:
+      - nnn
+    aur_packages: []
   nautilus:
     repo_packages:
       - nautilus
@@ -271,8 +306,6 @@ arch_application_catalog:
       - hyprmod
 
 arch_application_groups:
-  desktop-tools:
-    - hyprmod
   shell-cli:
     - bash
     - fish
@@ -289,6 +322,7 @@ arch_application_groups:
     - starship
     - lazygit
     - tldr
+    - nnn
   development:
     - neovim
     - git
@@ -347,10 +381,9 @@ arch_application_profiles:
       - ai-tools
   workstation:
     desktop: true
-    caelestia: true
+    caelestia: "{{ dotfiles_desktop == 'hyprland' }}"
     groups:
       - shell-cli
-      - desktop-tools
       - development
       - terminal
       - browser-knowledge
@@ -362,10 +395,9 @@ arch_application_profiles:
       - ai-tools
   full:
     desktop: true
-    caelestia: true
+    caelestia: "{{ dotfiles_desktop == 'hyprland' }}"
     groups:
       - shell-cli
-      - desktop-tools
       - development
       - terminal
       - browser-knowledge

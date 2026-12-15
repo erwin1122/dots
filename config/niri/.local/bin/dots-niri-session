@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case ":${XDG_CURRENT_DESKTOP:-}:" in
+    *:niri:*) ;;
+    *) printf '%s\n' 'dots-niri-session: only available in a niri session' >&2; exit 1 ;;
+esac
+: "${NIRI_SOCKET:?dots-niri-session requires the niri session environment}"
+
+config="${XDG_CONFIG_HOME:-$HOME/.config}/niri"
+
+case "${1:-}" in
+    '')
+        # A spawn-at-startup child can run before niri sends systemd READY=1.
+        case "$(systemctl --user show --property=ActiveState --value niri.service)" in
+            active|activating) ;;
+            *) printf '%s\n' 'dots-niri-session: log in through niri-session first' >&2; exit 1 ;;
+        esac
+        systemctl --user daemon-reload
+        exec systemctl --user start dots-niri-session.target
+        ;;
+    --run)
+        case "${2:-}" in
+            waybar) exec waybar --config "$config/waybar.jsonc" --style "$config/waybar.css" ;;
+            notifications) exec mako --config "$config/mako.conf" ;;
+            wallpaper) exec "$HOME/.local/bin/dots-niri-wallpaper" --run ;;
+            polkit) exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ;;
+            network) exec nm-applet --indicator ;;
+            clipboard) exec wl-paste --watch cliphist store ;;
+            idle) exec swayidle -w -C "$config/swayidle.conf" ;;
+            *) printf '%s\n' 'dots-niri-session: unknown companion' >&2; exit 2 ;;
+        esac
+        ;;
+    *) printf '%s\n' 'usage: dots-niri-session [--run companion]' >&2; exit 2 ;;
+esac

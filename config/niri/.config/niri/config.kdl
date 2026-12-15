@@ -1,0 +1,163 @@
+input {
+    mod-key "Alt"
+    mod-key-nested "Alt"
+    keyboard {
+        xkb {
+            layout "de"
+            options "ctrl:nocaps"
+        }
+        repeat-delay 600
+        repeat-rate 40
+        numlock
+    }
+    touchpad {
+        tap
+        dwt
+        scroll-factor 0.4
+    }
+}
+
+layout {
+    gaps 8
+    center-focused-column "never"
+    default-column-width { proportion 0.6666666667; }
+    preset-column-widths {
+        proportion 0.3333333333
+        proportion 0.5
+        proportion 0.6666666667
+        proportion 1.0
+    }
+    background-color "#181b23"
+    focus-ring {
+        width 2
+        active-color "#89b4fa"
+        inactive-color "#45475a"
+        urgent-color "#f38ba8"
+    }
+    border { off; }
+    tab-indicator {
+        hide-when-single-tab
+        place-within-column
+        position "top"
+        width 6
+        length total-proportion=1.0
+        gap 4
+        gaps-between-tabs 4
+        corner-radius 3
+        active-color "#89b4fa"
+        inactive-color "#45475a"
+    }
+}
+
+workspace "1"
+workspace "2"
+workspace "3"
+workspace "4"
+workspace "5"
+workspace "6"
+workspace "7"
+workspace "8"
+workspace "9"
+// niri has no native hidden workspace; stash is visible in the overview.
+workspace "stash"
+
+prefer-no-csd
+overview {
+    zoom 0.25
+    backdrop-color "#10131a"
+}
+screenshot-path "~/Bilder/Screenshots/Screenshot-%Y-%m-%d-%H%M%S.png"
+hotkey-overlay { skip-at-startup; }
+gestures { hot-corners { off; }; }
+
+window-rule {
+    geometry-corner-radius 8
+    clip-to-geometry true
+}
+window-rule {
+    match app-id=r#"firefox.*"# title="^Picture-in-Picture$"
+    open-floating true
+}
+layer-rule {
+    match namespace="^dots-niri-clipboard$"
+    block-out-from "screencast"
+}
+
+spawn-at-startup "sh" "-c" "exec \"$HOME/.local/bin/dots-niri-session\""
+
+binds {
+    Alt+H { focus-column-left; }
+    Alt+L { focus-column-right; }
+    Alt+WheelScrollUp cooldown-ms=150 { focus-column-left; }
+    Alt+WheelScrollDown cooldown-ms=150 { focus-column-right; }
+    Alt+WheelScrollLeft cooldown-ms=150 { focus-column-left; }
+    Alt+WheelScrollRight cooldown-ms=150 { focus-column-right; }
+    Alt+J { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" navigate down"; }
+    Alt+K { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" navigate up"; }
+    Alt+Shift+H { move-column-left; }
+    Alt+Shift+L { move-column-right; }
+    Alt+Shift+J { move-window-down; }
+    Alt+Shift+K { move-window-up; }
+
+    Alt+1 { focus-workspace "1"; }
+    Alt+2 { focus-workspace "2"; }
+    Alt+3 { focus-workspace "3"; }
+    Alt+4 { focus-workspace "4"; }
+    Alt+5 { focus-workspace "5"; }
+    Alt+6 { focus-workspace "6"; }
+    Alt+7 { focus-workspace "7"; }
+    Alt+8 { focus-workspace "8"; }
+    Alt+9 { focus-workspace "9"; }
+    Alt+Shift+1 { move-window-to-workspace "1" focus=false; }
+    Alt+Shift+2 { move-window-to-workspace "2" focus=false; }
+    Alt+Shift+3 { move-window-to-workspace "3" focus=false; }
+    Alt+Shift+4 { move-window-to-workspace "4" focus=false; }
+    Alt+Shift+5 { move-window-to-workspace "5" focus=false; }
+    Alt+Shift+6 { move-window-to-workspace "6" focus=false; }
+    Alt+Shift+7 { move-window-to-workspace "7" focus=false; }
+    Alt+Shift+8 { move-window-to-workspace "8" focus=false; }
+    Alt+Shift+9 { move-window-to-workspace "9" focus=false; }
+    Alt+D repeat=false { focus-workspace-previous; }
+    Alt+Tab repeat=false { toggle-overview; }
+    Alt+Q repeat=false { close-window; }
+    Alt+F repeat=false { toggle-window-floating; }
+    Alt+Ctrl+F repeat=false { fullscreen-window; }
+    Alt+M repeat=false { maximize-column; }
+    Alt+T repeat=false { toggle-column-tabbed-display; }
+    Alt+C { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" center"; }
+    Alt+Plus { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" width increase"; }
+    Alt+Minus { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" width decrease"; }
+    Alt+Ctrl+Plus { set-window-height "+10%"; }
+    Alt+Ctrl+Minus { set-window-height "-10%"; }
+    Alt+Comma { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" consume left"; }
+    Alt+Period { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" consume right"; }
+    Alt+Shift+Comma { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" expel right"; }
+    Alt+Shift+Period { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" expel left"; }
+    Alt+Shift+S repeat=false { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" stash"; }
+    Alt+S repeat=false { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" toggle-stash"; }
+
+    Alt+Space repeat=false hotkey-overlay-title="Application launcher" {
+        spawn-sh "exec \"$HOME/.local/bin/dots-niri-launcher\"";
+    }
+    Alt+Return repeat=false { spawn "kitty"; }
+    Super+Return repeat=false { spawn "kitty"; }
+    Super+E repeat=false { spawn-sh "exec gio open \"$HOME\""; }
+    Super+L repeat=false { spawn-sh "exec \"$HOME/.local/bin/dots-niri-lock\""; }
+    Super+V repeat=false { spawn-sh "exec \"$HOME/.local/bin/dots-niri-clipboard\""; }
+    Super+Shift+S repeat=false { screenshot; }
+    Shift+Print repeat=false { screenshot-screen; }
+    Ctrl+Print repeat=false { screenshot-window; }
+    Ctrl+Alt+Delete repeat=false { spawn-sh "exec \"$HOME/.local/bin/dots-niri-session-menu\""; }
+
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1.0" "@DEFAULT_AUDIO_SINK@" "10%+"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "10%-"; }
+    XF86AudioMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86AudioMicMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
+    XF86AudioPlay allow-when-locked=true { spawn "playerctl" "play-pause"; }
+    XF86AudioPause allow-when-locked=true { spawn "playerctl" "play-pause"; }
+    XF86AudioNext allow-when-locked=true { spawn "playerctl" "next"; }
+    XF86AudioPrev allow-when-locked=true { spawn "playerctl" "previous"; }
+    XF86AudioStop allow-when-locked=true { spawn "playerctl" "stop"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "+10%"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "10%-"; }
+}

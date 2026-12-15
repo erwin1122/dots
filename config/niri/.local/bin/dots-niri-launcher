@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case ":${XDG_CURRENT_DESKTOP:-}:" in
+    *:niri:*) ;;
+    *) printf '%s\n' 'dots-niri-launcher: only available in a niri session' >&2; exit 1 ;;
+esac
+
+# Add this desktop's actions without advertising them in Plasma or Hyprland.
+export XDG_DATA_DIRS="$HOME/.local/share/dots-niri:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec fuzzel --config "${XDG_CONFIG_HOME:-$HOME/.config}/niri/fuzzel.ini" "$@"

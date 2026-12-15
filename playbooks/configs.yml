@@ -22,9 +22,10 @@
       ansible.builtin.set_fact:
         dotfiles_resolved_applications: "{{ dotfiles_selected_apps | unique | sort }}"
 
-    - name: Resolve explicit Caelestia configuration selection
+    - name: Resolve explicit desktop configuration selection
       ansible.builtin.set_fact:
         dotfiles_profile_features:
+          desktop: "{{ 'niri' in dotfiles_selected_apps }}"
           caelestia: "{{ 'caelestia' in dotfiles_selected_apps }}"
 
   roles:

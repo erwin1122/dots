@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Wallpaper Settings
+Name[de]=Hintergrundbild
+Comment=Choose and save a wallpaper for niri
+Exec=/bin/sh -c "exec ~/.local/bin/dots-niri-wallpaper --choose"
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=background;wallpaper;hintergrund;
+Actions=Default;
+
+[Desktop Action Default]
+Name=Restore Bundled Wallpaper
+Exec=/bin/sh -c "exec ~/.local/bin/dots-niri-wallpaper --default"

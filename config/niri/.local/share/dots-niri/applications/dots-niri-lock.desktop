@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lock screen
+Name[de]=Bildschirm sperren
+Comment=Confirm locking the niri session
+Exec=/bin/sh -c "exec ~/.local/bin/dots-niri-session-menu lock"
+Icon=system-lock-screen
+Terminal=false
+Categories=System;
+Keywords=lock;sperren;session;sitzung;

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Suspend
+Name[de]=Bereitschaft
+Comment=Confirm locking the screen and suspending the computer
+Exec=/bin/sh -c "exec ~/.local/bin/dots-niri-session-menu suspend"
+Icon=system-suspend
+Terminal=false
+Categories=System;
+Keywords=suspend;standby;bereitschaft;session;sitzung;

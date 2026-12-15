@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Select clipboard history without typing or changing it on cancellation."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def main():
+    if "niri" not in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
+        sys.exit("dots-niri-clipboard: only available in a niri session")
+    config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    history = subprocess.run(["cliphist", "list"], check=True, stdout=subprocess.PIPE).stdout
+    if not history:
+        return 0
+    # Only newline separates entries; other control bytes may occur in previews.
+    entries = history.split(b"\n")
+    entries.pop()  # cliphist list terminates each entry with a newline.
+    choice = subprocess.run(
+        [
+            "fuzzel", "--config", str(config / "niri/fuzzel.ini"),
+            "--dmenu", "--index", "--with-nth", "2",
+            "--namespace", "dots-niri-clipboard", "--cache", "/dev/null",
+            "--prompt", "Clipboard > ",
+        ],
+        input=history,
+        stdout=subprocess.PIPE,
+    )
+    if choice.returncode or not choice.stdout.strip().isdigit():
+        return 0
+    index = int(choice.stdout)
+    if index >= len(entries):
+        return 0
+    # Finish decoding before changing the clipboard, preserving every byte.
+    content = subprocess.run(
+        ["cliphist", "decode"], input=entries[index], check=True, stdout=subprocess.PIPE
+    ).stdout
+    subprocess.run(["wl-copy"], input=content, check=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

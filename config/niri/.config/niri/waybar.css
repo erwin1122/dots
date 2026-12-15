@@ -1,0 +1,103 @@
+* {
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    font-size: 12px;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+window#waybar {
+    background: transparent;
+    color: #d3d7df;
+    border: none;
+    border-radius: 0;
+}
+
+window#waybar > box {
+    background: #14161c;
+    border: 1px solid #2a303a;
+    border-radius: 7px;
+}
+
+.modules-left,
+.modules-right {
+    margin: 3px 7px;
+}
+
+#workspaces button {
+    color: #9da5b3;
+    background: #14161c;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    margin: 0 2px;
+    border-radius: 5px;
+}
+
+#workspaces button label {
+    min-width: 24px;
+    min-height: 24px;
+    margin: 0;
+    padding: 0;
+}
+
+#workspaces button.empty {
+    color: #717987;
+}
+
+#workspaces button.active {
+    color: #d3d7df;
+    background: #20242c;
+}
+
+#workspaces button.focused {
+    color: #e4e9f1;
+    background: #2d3542;
+    font-weight: 600;
+}
+
+#workspaces button.urgent {
+    color: #edb3b3;
+}
+
+#workspaces button:hover {
+    background: #29313d;
+}
+
+#clock,
+#wireplumber,
+#network,
+#tray {
+    padding: 0 8px;
+}
+
+#clock {
+    color: #e4e9f1;
+}
+
+#wireplumber.muted,
+#network.disconnected,
+#network.disabled {
+    color: #9099a8;
+}
+
+#tray > .passive {
+    -gtk-icon-effect: dim;
+}
+
+#tray > .needs-attention {
+    -gtk-icon-effect: highlight;
+}
+
+tooltip {
+    background: #14161c;
+    border: 1px solid #2a303a;
+    border-radius: 7px;
+    color: #d3d7df;
+}
+
+tooltip label {
+    padding: 5px;
+}

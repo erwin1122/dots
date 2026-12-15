@@ -23,11 +23,12 @@ class PlatformSafetyTests(unittest.TestCase):
         if probe.returncode:
             raise unittest.SkipTest("unprivileged bubblewrap namespaces are unavailable")
 
-    def run_bootstrap(self, *args, version="13", arch="aarch64", userspace="arm64", root=False):
+    def run_bootstrap(self, *args, version="13", arch="aarch64", userspace="arm64",
+                      root=False, distro="debian", desktop=None):
         with tempfile.TemporaryDirectory(prefix="dots-bootstrap-test-") as directory:
             root_dir = Path(directory)
             release = root_dir / "os-release"
-            release.write_text(f'ID=debian\nVERSION_ID="{version}"\n', encoding="utf-8")
+            release.write_text(f'ID={distro}\nVERSION_ID="{version}"\n', encoding="utf-8")
             bin_dir = root_dir / "bin"
             bin_dir.mkdir()
             commands = {
@@ -35,15 +36,18 @@ class PlatformSafetyTests(unittest.TestCase):
                 "dpkg": '#!/bin/sh\nprintf "%s\\n" "$TEST_USERSPACE_ARCH"\n',
                 # Never permit elevation or package installation, even if a guard regresses.
                 "sudo": '#!/bin/sh\necho "UNEXPECTED_PROVISIONING" >&2\nexit 99\n',
+                "pacman": '#!/bin/sh\necho "UNEXPECTED_PROVISIONING" >&2\nexit 99\n',
             }
             for name, source in commands.items():
                 executable = bin_dir / name
                 executable.write_text(source, encoding="utf-8")
                 executable.chmod(0o755)
             env = {key: value for key, value in os.environ.items()
-                   if key not in {"DOTS_SUDO_PASSWORD", "SUDO_ASKPASS"}}
+                   if key not in {"DOTS_SUDO_PASSWORD", "SUDO_ASKPASS", "DOTS_DESKTOP"}}
             env.update(TEST_KERNEL_ARCH=arch, TEST_USERSPACE_ARCH=userspace,
                        DOTS_NONINTERACTIVE="1")
+            if desktop is not None:
+                env["DOTS_DESKTOP"] = desktop
             cmd = [self.bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-net",
                    "--ro-bind", str(release), str(Path("/etc/os-release").resolve()),
                    "--setenv", "PATH", f"{bin_dir}:/usr/bin:/bin"]
@@ -83,6 +87,13 @@ class PlatformSafetyTests(unittest.TestCase):
         result = self.run_bootstrap("select")
         self.assertEqual(result.returncode, 2)
         self.assertIn("Interactive selection requires", result.stderr)
+
+    def test_unknown_arch_backend_is_rejected_before_provisioning(self):
+        for backend in ("kde", "niri;touch"):
+            with self.subTest(backend=backend):
+                result = self.run_bootstrap("workstation", distro="arch", desktop=backend)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("Unsupported desktop backend", result.stderr)
 
     def test_root_invocation_is_rejected_before_provisioning(self):
         result = self.run_bootstrap("server", root=True)
