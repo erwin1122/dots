@@ -204,6 +204,10 @@
         jq -e 'any(.result.plugins[]; .plugin_id == "herdr-automatic-rename" and .version == "0.13.0")' >/dev/null; then
         "$herdr_bin" plugin install qu8n/herdr-automatic-rename --ref v0.13.0 --yes
       fi
+      if ! "$herdr_bin" plugin list --json |
+        jq -e 'any(.result.plugins[]; .plugin_id == "herdr-bar" and .version == "0.14.0")' >/dev/null; then
+        "$herdr_bin" plugin install jeffarese/herdr-bar --ref v0.14.0 --yes
+      fi
       plugins_dir="{{ dotfiles_home }}/.config/herdr/plugins"
       for manifest in "$plugins_dir"/*/herdr-plugin.toml; do
         [ -e "$manifest" ] || continue

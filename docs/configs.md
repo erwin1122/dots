@@ -237,6 +237,22 @@ The plugin-registration script explicitly uses Bash, including on Debian
 where `/bin/sh` is Dash.
 
 
+## Spotatui as a Spotify Connect controller
+
+Spotatui runs directly, without a custom Fish or PowerShell launcher. Keep
+`behavior.enable_streaming: false` in the local Spotatui `config.yml` so it
+controls another Spotify client instead of starting a local audio engine.
+The account-specific Spotatui configuration is not stored in dots.
+
+Start Spotify on the laptop with the same account, then select that laptop
+with `d` in Spotatui. Spotify must stay running on the laptop, but can be
+minimized. Audio plays locally on the laptop rather than passing through RDP.
+
+Existing Fish sessions may retain previously loaded launcher functions.
+Clear them once with `functions -e spotatui soloist-windows __spotatui_wslg_audio`,
+or open a new Fish shell. No Soloist starter is installed by this configuration.
+
+
 ## Neovim external file changes
 
 Swap files are disabled centrally; existing recovery files are not deleted.
@@ -398,10 +414,11 @@ Behavior:
   packages.
 - Re-running the playbook updates all symlinks. Files added later to
   `config/<app>/` are deployed on the next playbook run.
-- When Herdr is selected, its bundled plugin is registered and
-  `herdr-automatic-rename` v0.13.0 is installed from GitHub if that version is
-  missing. A running server's configuration is then reloaded. Existing panes
-  keep running; no server is started if Herdr is not running.
+- When Herdr is selected, its bundled plugins are registered and
+  `herdr-automatic-rename` v0.13.0 and `herdr-bar` v0.14.0 are installed from
+  GitHub if their pinned versions are missing. A running server's configuration
+  is then reloaded. Existing panes keep running; no server is started if Herdr
+  is not running.
 
 ### Apply selected configs without reinstalling apps
 
@@ -425,7 +442,7 @@ Neovim after applying its config. Reload an existing tmux server with
 `tmux source-file ~/.tmux.conf`, and open a new fish shell for fish changes.
 
 To reapply Herdr's own config, include `"herdr"`; this registers the bundled
-navigation plugin, installs the pinned automatic-rename plugin when needed,
+navigation plugins, installs the pinned automatic-rename and Bar plugins when needed,
 and reloads a running server without downloading Herdr itself again.
 
 The normal provisioning playbook and `bootstrap.sh` still install selected apps.
@@ -626,6 +643,21 @@ Git settings, credentials and hooks still belong to the selected native Git
 installation. This bridge does not copy credentials, convert hooks or replace
 Windows Git's other external tools with Linux programs.
 
+When WSL Git uses Windows Git Credential Manager globally for Azure, keep any
+existing Linux-only GitHub credentials reachable with a host-specific override
+in the untracked `~/.gitconfig`:
+
+```gitconfig
+[credential "https://github.com"]
+    helper =
+    helper = store
+```
+
+The empty helper resets the inherited helper list for GitHub only; Azure's
+helper and `credential.https://dev.azure.com.useHttpPath` remain unchanged.
+This reuses an existing `~/.git-credentials` file, which stores secrets in
+plaintext. Never commit that file or copy its contents into diagnostics.
+
 Open a new fish shell (`exec fish`) to remove the former shell-local Git function.
 Restart Neovim after configuration changes. An already-running Herdr server
 can use the bridge immediately if `~/.local/bin` precedes system Git in its
@@ -726,6 +758,45 @@ before its exports uses Fish's `NNN_OPTS` setting.
 
 `Ctrl+a` is the prefix. After it, `n` creates a new tab and `Shift+n` creates a
 new workspace. `c` and `[` both enter copy mode; the next-tab shortcut is disabled.
+
+`Ctrl+a`, then `Space`, opens [Herdr Bar](https://github.com/jeffarese/herdr-bar)
+v0.14.0 to search tabs, agents, named panes and spaces. Type to filter;
+`Ctrl+n/p` moves, Enter jumps, `Ctrl+o` toggles the terminal preview, and
+`Esc` or `Ctrl+c` closes it. The native Goto picker remains available on
+`Ctrl+a`, then `g`; the space/session list stays on `Ctrl+a`, then `Tab`.
+
+`Ctrl+a`, then `s`, opens a Spotify submenu in an 80%-size terminal popup.
+The following key runs immediately, without Enter: `s` opens Spotatui,
+`n` skips forward, `p` skips back one track, `+` / `-` changes volume by
+five percentage points (clamped to 0–100), and Space toggles pause/resume.
+Esc or `Ctrl+c` closes the menu. Herdr settings remain on `Ctrl+a`, then
+`Shift+s`. The menu uses the installed `spotatui playback` CLI and its existing
+login to control the active Spotify Connect device, even with the TUI closed.
+For playback controls, the popup closes as soon as a detached worker starts,
+without waiting for Spotify. Workers serialize actions so rapid volume changes
+do not overwrite each other. Failures appear as Herdr notifications; raw CLI
+output stays hidden. If the worker cannot start, the error stays in the menu.
+
+Herdr 0.9.3 can discard the follow-up key while the popup is being opened.
+In an isolated TUI test, 10 ms between `s` and the follow-up key worked,
+but keys sent in one input burst did not. Wait for the menu if keys are
+batched by RDP or the machine is busy; this is not a guaranteed timing limit.
+The menu preserves keys queued in its terminal during Python startup.
+
+Spotatui must already be installed. Quit any existing Spotatui instance first:
+Spotatui rejects a second running instance. Press `q` in Spotatui's main view
+to exit and close the popup. With native streaming disabled, Spotify playback
+continues on the selected external device. Keys inside Spotatui go to the TUI,
+so close it before using Herdr's prefix shortcuts again.
+
+Bar's managed settings live at
+`config/herdr/.config/herdr/plugins/config/herdr-bar/config.json`.
+Both `auto_titles` and `tab_status` are disabled so Bar does not change tab
+names or compete with the existing automatic-rename/focus-history setup.
+The optional logo font is not installed; Bar can fall back to text labels.
+Downloads stay in Herdr's plugin directory outside dots. Installation uses
+the upstream platform binary and checksum verification, with the upstream
+Cargo build fallback if downloading fails.
 
 `Ctrl+h/j/k/l` invokes the bundled `vim-herdr-navigation` plugin directly,
 without the `Ctrl+a` prefix. If Herdr was already running when the config was
@@ -838,7 +909,7 @@ through `ui.prompt_new_tab_name = false`.
 
 The Herdr application selection installs `jq` and Python. Configuration-only
 deployment requires these dependencies, Bash and Herdr >= 0.9.3 to be installed
-already, plus network access when the pinned automatic-rename plugin is missing.
+already, plus network access when either pinned GitHub plugin is missing.
 
 Apply `"herdr"` and your shell's config ID (`"fish"` or `"bash"`) together.
 Both managed shell configs source the installed plugin's hook when available;
@@ -878,13 +949,47 @@ renames. Recheck these internal hooks when upgrading the pinned plugin version.
 | `btop` | `config/btop/.config/btop/` | `~/.config/btop/` | |
 | `fastfetch` | `config/fastfetch/.config/fastfetch/` | `~/.config/fastfetch/` | |
 | `starship` | `config/starship/.config/starship.toml` | `~/.config/starship.toml` | |
-| `herdr` | `config/herdr/.config/` | `~/.config/herdr/`, `~/.config/herdr-automatic-rename/` | Herdr config, bundled `vim-herdr-navigation` and `focus-history`, compact tab-name settings; deployment installs `herdr-automatic-rename` v0.13.0; downloads and runtime state are not managed files |
+| `herdr` | `config/herdr/.config/` | `~/.config/herdr/`, `~/.config/herdr-automatic-rename/` | Herdr config, bundled `vim-herdr-navigation` and `focus-history`, compact tab-name settings and Bar settings; deployment installs `herdr-automatic-rename` v0.13.0 and `herdr-bar` v0.14.0; downloads and runtime state are not managed files |
 | `omp` | `config/omp/.omp/config.yml` | `~/.omp/config.yml` | German speech-to-text enabled |
 | `niri` | `config/niri/` | `~/.config/` and `~/.local/bin/` | Niri, Waybar, Fuzzel, Mako, lock/idle, portals, session units, and helpers; automatic with niri desktop profiles or explicit config-only selection |
 | `caelestia` | `config/caelestia/.config/caelestia/` | `~/.config/caelestia/` | `hypr-user.lua` (keybinds/config) + `hypr-vars.lua` (app overrides) + `shell.json` (launcher `vimKeybinds` enabled: Ctrl+J/N down, Ctrl+K/P up in launcher); applied when the profile enables Caelestia |
 
 ## Not managed (yet)
 
+- **LeopardWM (Windows)** — local configuration at
+  `%APPDATA%\leopardwm\config\config.toml`, not deployed by dots. Hotkeys use
+  left `Alt` instead of `Ctrl+Alt`, including the mouse-wheel modifier;
+  `Alt+Q` closes the focused window. Shift and Win layers are preserved.
+  Emergency restore remains `Win+Ctrl+Escape`. Reload via the tray menu or
+  `lwm reload`; `lwm query hotkeys` reports effective bindings and diagnostics.
+  These global shortcuts take precedence over application Alt shortcuts;
+  `Alt+Tab` opens LeopardWM's overview instead of the Windows window switcher;
+  `Alt+Space` remains available to Windows or other applications.
+  `Alt+,` / `Alt+.` pull a neighboring window into the focused column;
+  `Alt+Shift+,` / `Alt+Shift+.` expel the focused window into its own column
+  on the left / right, replacing the Shift+bracket bindings.
+  Each `init-apps` invocation opens new application windows rather than
+  reusing or closing existing ones, and finishes on workspace 9.
+  The local Windows desktop `scripts/init-apps.bat` launches `init-apps.ps1`
+  (outside dots). Before launching applications, it checks Windows animation
+  effects and enables them when needed via `SystemParametersInfoW`. This runs
+  once per invocation, without changing policies or adding scheduled tasks.
+  Policies can disable animations again later; API failures produce a warning
+  without preventing the application starts.
+  It opens Firefox on workspace 1, PL/SQL Developer with
+  `NoConnectionList nologon` on 2, one new Explorer window on 3, Visual Studio
+  on 4, and a new Windows Terminal window running Herdr in WSL distribution
+  `archlinux` on 9. Detaching from Herdr returns to the interactive Fish
+  prompt in the same tab. The former Windows VirtualDesktop module is no longer used.
+  All applications start in full-width columns (`column_width = 1.0`).
+  These are normal tiled columns,
+  not Windows maximization or fullscreen.
+  Placement uses a marked temporary rule block, window-identity/readiness
+  checks, and workspace-state verification rather than fixed startup delays.
+  Rules are removed in `finally`; unrelated config edits outside the block
+  are retained. A hard process kill can leave the block until the next run.
+  During startup, avoid opening additional matching app windows or saving
+  LeopardWM Settings. Later app launches have no fixed workspace assignment.
 - **Hyprland base layout** — Caelestia v2 owns `~/.config/hypr/`
   (`hyprland.lua` plus the modular `hyprland/*.lua` files); replacing it with
   the old Omarchy-style `.conf` files would break the shell.

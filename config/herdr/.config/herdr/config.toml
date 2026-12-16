@@ -5,6 +5,8 @@ onboarding = false
 # split_horizontal = new pane below (tmux "h" -> split-window -v)
 # split_vertical   = new pane right (tmux "v" -> split-window -h)
 prefix = "ctrl+a"
+# Keep lowercase s for the Spotify submenu.
+settings = "prefix+shift+s"
 open_worktree = "prefix+w"
 new_worktree = "prefix+shift+w"
 rename_tab = "prefix+t"
@@ -31,9 +33,9 @@ detach = "prefix+d"
 # Separate tab/workspace history is handled by focus-history actions below.
 last_pane = ""
 
-# tab opens the space/session list; space opens the goto picker
+# Keep the native goto picker on g; Herdr Bar uses space below.
 workspace_picker = "prefix+tab"
-goto = "prefix+space"
+goto = "prefix+g"
 cycle_pane_next = ""
 cycle_pane_previous = ""
 
@@ -45,6 +47,20 @@ navigate_workspace_down = ["down", "ctrl+n"]
 # e = toggle sidebar, b = edit scrollback (swapped from defaults)
 toggle_sidebar = "prefix+e"
 edit_scrollback = "prefix+b"
+
+[[keys.command]]
+key = "prefix+s"
+type = "popup"
+command = "python3 -B ~/.config/herdr/spotify_menu.py"
+description = "Spotify menu"
+width = "80%"
+height = "80%"
+
+[[keys.command]]
+key = "prefix+space"
+type = "plugin_action"
+command = "herdr-bar.open"
+description = "search tabs, agents and spaces"
 
 [[keys.command]]
 key = "ctrl+h"
