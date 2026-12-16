@@ -1,12 +1,13 @@
 id = "arch-update-reminder"
 name = "Arch Update Reminder"
-version = "0.1.0"
+version = "0.2.0"
 min_herdr_version = "0.9.3"
 description = "A daily reminder when the last completed full Arch upgrade is at least a week old"
 platforms = ["linux"]
 
-# Herdr 0.9.3 has no client-attached plugin event. The Fish entrypoint checks
-# the daily policy on interactive local attachment, including server reattach.
+[[startup]]
+command = ["python3", "reminder.py", "startup"]
+
 [[panes]]
 id = "reminder"
 title = "Arch updates"

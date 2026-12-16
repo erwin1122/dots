@@ -12,7 +12,6 @@ import shutil
 import subprocess
 import sys
 import termios
-import time
 import tty
 
 
@@ -24,43 +23,13 @@ LOG_LINE = re.compile(r"^\[([^]]+)\] \[(PACMAN|ALPM)\] (.*)$")
 
 
 def is_arch():
-    if sys.platform != "linux" or any(
-        name in os.environ for name in ("WSL_INTEROP", "WSL_DISTRO_NAME")
-    ):
+    if sys.platform != "linux":
         return False
     try:
-        if "microsoft" in Path("/proc/sys/kernel/osrelease").read_text().lower():
-            return False
         release = Path("/etc/os-release").read_text()
     except OSError:
         return False
     return any(line.strip() in ('ID=arch', 'ID="arch"', "ID='arch'") for line in release.splitlines())
-
-
-def attach_target(arguments):
-    """Return API global arguments only for documented local TUI entrypoints."""
-    if not arguments or arguments == ["--handoff"]:
-        return []
-    if len(arguments) == 1 and arguments[0].startswith("--session="):
-        name = arguments[0].removeprefix("--session=")
-    elif len(arguments) == 2 and arguments[0] == "--session":
-        name = arguments[1]
-    elif len(arguments) == 2 and "--handoff" in arguments:
-        option = arguments[1] if arguments[0] == "--handoff" else arguments[0]
-        if not option.startswith("--session="):
-            return None
-        name = option.removeprefix("--session=")
-    elif len(arguments) == 3 and arguments[:2] == ["session", "attach"]:
-        name = arguments[2]
-        if name == "help":
-            return None
-    elif len(arguments) == 3 and arguments[0] == "--session" and arguments[2] == "--handoff":
-        name = arguments[1]
-    elif len(arguments) == 3 and arguments[:2] == ["--handoff", "--session"]:
-        name = arguments[2]
-    else:
-        return None
-    return ["--session", name] if name and not name.startswith("-") else None
 
 
 def last_full_upgrade(path=PACMAN_LOG):
@@ -110,8 +79,7 @@ def last_full_upgrade(path=PACMAN_LOG):
 
 
 def state_directory():
-    root = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-    return root / "herdr" / "plugins" / PLUGIN_ID
+    return Path(os.environ["HERDR_PLUGIN_STATE_DIR"])
 
 
 @contextlib.contextmanager
@@ -133,31 +101,12 @@ def stale(last_upgrade, today):
     return last_upgrade is None or (today - last_upgrade).days >= STALE_DAYS
 
 
-def wait_for_server(binary, target):
-    # A new TUI may still be starting its server. Poll only read-only readiness,
-    # for a bounded period; never retry a modal refusal or a failed popup launch.
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        result = subprocess.run(
-            [binary, *target, "status", "server", "--json"],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=2,
-        )
-        if result.returncode == 0 and json.loads(result.stdout).get("running"):
-            return True
-        time.sleep(0.25)
-    return False
-
-
-def open_popup(binary, target, directory, last_upgrade):
-    if not wait_for_server(binary, target):
-        return False
-    # The manifest selects the real session-modal popup, not an overlay pane.
-    # API acknowledgement means launched, not necessarily rendered: only the
-    # popup process records the day, after rendering and receiving a close key.
+def open_popup(last_upgrade):
+    # Startup runs after socket initialization. Inherit HERDR_SOCKET_PATH so
+    # the popup opens on the server that started us, including named sessions.
     result = subprocess.run(
-        [binary, *target, "plugin", "pane", "open", "--plugin", PLUGIN_ID,
+        [os.environ["HERDR_BIN_PATH"], "plugin", "pane", "open", "--plugin", PLUGIN_ID,
          "--entrypoint", "reminder",
-         "--env", f"ARCH_UPDATE_REMINDER_STATE_DIR={directory}",
          "--env", "ARCH_UPDATE_REMINDER_AUTOMATIC=1",
          "--env", f"ARCH_UPDATE_REMINDER_LAST_UPGRADE={last_upgrade or 'unknown'}"],
         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=6,
@@ -167,7 +116,7 @@ def open_popup(binary, target, directory, last_upgrade):
     return json.loads(result.stdout).get("result", {}).get("type") == "ok"
 
 
-def remind(binary, target, directory, today=None, history=PACMAN_LOG):
+def remind(directory, today=None, history=PACMAN_LOG):
     today = today or date.today()
     try:
         with daily_lock(directory, name="launch.lock"):
@@ -179,17 +128,15 @@ def remind(binary, target, directory, today=None, history=PACMAN_LOG):
                 last_upgrade = last_full_upgrade(history)
                 if not stale(last_upgrade, today):
                     return False
-            return open_popup(binary, target, directory, last_upgrade)
+            return open_popup(last_upgrade)
     except BlockingIOError:
         # Another startup or the popup is handling today's reminder.
         return False
 
 
-def launch(binary, arguments):
-    target = attach_target(arguments)
-    if target is None or not is_arch():
-        return
-    remind(binary, target, state_directory())
+def startup():
+    if is_arch():
+        remind(state_directory())
 
 
 def popup():
@@ -198,7 +145,7 @@ def popup():
     if os.environ.get("ARCH_UPDATE_REMINDER_AUTOMATIC") != "1":
         render_popup()
         return
-    directory = Path(os.environ["ARCH_UPDATE_REMINDER_STATE_DIR"])
+    directory = state_directory()
     try:
         # Keep one visible reminder across sessions, even before a close key
         # records the day. The OS releases this lock if the popup is terminated.
@@ -241,10 +188,10 @@ def render_popup(directory=None):
 def main():
     if sys.argv[1:] == ["popup"]:
         popup()
-    elif len(sys.argv) >= 3 and sys.argv[1] == "launch":
-        launch(sys.argv[2], sys.argv[3:])
+    elif sys.argv[1:] == ["startup"]:
+        startup()
     else:
-        raise SystemExit("usage: reminder.py popup | launch HERDR [HERDR_ARGUMENT ...]")
+        raise SystemExit("usage: reminder.py startup | popup")
 
 
 if __name__ == "__main__":

@@ -194,10 +194,10 @@ that managed function rather than starting a second Fastfetch from
 
 ## Arch update reminder in Herdr
 
-Starting or reattaching local Herdr from an interactive Fish terminal checks
-whether the last completed full Arch system upgrade is at least seven days
-old. Unknown update history also triggers a reminder. A small native Herdr
-popup shows:
+On Arch Linux, including Arch under WSL, the `arch-update-reminder` plugin
+checks the local pacman log when the Herdr **server** starts or takes over
+during a live handoff. If the last completed full upgrade was at least seven
+days ago or the update history is unknown, a native Herdr popup shows:
 
 ```sh
 sudo pacman -Syu
@@ -211,10 +211,11 @@ upgrade suppresses it, while a single-package install or interrupted upgrade
 does not count as a successful system update. The startup check is local and
 does not refresh package databases or contact repositories.
 
-The reminder does not run for Herdr help/API/subcommands, remote connections,
-noninteractive commands, non-Arch systems, or WSL. Herdr's downloaded binary
-remains unchanged; the managed Fish entrypoint handles normal local launches
-and reattachments, including an already running persistent server.
+The check runs independently of the shell, including when Windows Terminal
+starts the Herdr binary directly in WSL. Reattaching to a running server or
+reloading its configuration does not trigger a check. After linking the
+plugin, the first check runs at the next server start. There is no daily
+timer: a server that stays running for several days will not repeat the check.
 
 ## Native Debian server compatibility
 
@@ -442,7 +443,7 @@ Neovim after applying its config. Reload an existing tmux server with
 `tmux source-file ~/.tmux.conf`, and open a new fish shell for fish changes.
 
 To reapply Herdr's own config, include `"herdr"`; this registers the bundled
-navigation plugins, installs the pinned automatic-rename and Bar plugins when needed,
+navigation and update reminder plugins, installs the pinned automatic-rename and Bar plugins when needed,
 and reloads a running server without downloading Herdr itself again.
 
 The normal provisioning playbook and `bootstrap.sh` still install selected apps.
@@ -949,7 +950,7 @@ renames. Recheck these internal hooks when upgrading the pinned plugin version.
 | `btop` | `config/btop/.config/btop/` | `~/.config/btop/` | |
 | `fastfetch` | `config/fastfetch/.config/fastfetch/` | `~/.config/fastfetch/` | |
 | `starship` | `config/starship/.config/starship.toml` | `~/.config/starship.toml` | |
-| `herdr` | `config/herdr/.config/` | `~/.config/herdr/`, `~/.config/herdr-automatic-rename/` | Herdr config, bundled `vim-herdr-navigation` and `focus-history`, compact tab-name settings and Bar settings; deployment installs `herdr-automatic-rename` v0.13.0 and `herdr-bar` v0.14.0; downloads and runtime state are not managed files |
+| `herdr` | `config/herdr/.config/` | `~/.config/herdr/`, `~/.config/herdr-automatic-rename/` | Herdr config, bundled `vim-herdr-navigation`, `focus-history` and `arch-update-reminder`, compact tab-name settings and Bar settings; deployment installs `herdr-automatic-rename` v0.13.0 and `herdr-bar` v0.14.0; downloads and runtime state are not managed files |
 | `omp` | `config/omp/.omp/config.yml` | `~/.omp/config.yml` | German speech-to-text enabled |
 | `niri` | `config/niri/` | `~/.config/` and `~/.local/bin/` | Niri, Waybar, Fuzzel, Mako, lock/idle, portals, session units, and helpers; automatic with niri desktop profiles or explicit config-only selection |
 | `caelestia` | `config/caelestia/.config/caelestia/` | `~/.config/caelestia/` | `hypr-user.lua` (keybinds/config) + `hypr-vars.lua` (app overrides) + `shell.json` (launcher `vimKeybinds` enabled: Ctrl+J/N down, Ctrl+K/P up in launcher); applied when the profile enables Caelestia |

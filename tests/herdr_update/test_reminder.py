@@ -5,8 +5,6 @@ import importlib.util
 import io
 import os
 from pathlib import Path
-import shutil
-import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -14,7 +12,6 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "config/herdr/.config/herdr/plugins/arch-update-reminder/reminder.py"
-FUNCTION = ROOT / "config/fish/.config/fish/functions/herdr.fish"
 SPEC = importlib.util.spec_from_file_location("arch_update_reminder", PLUGIN)
 reminder = importlib.util.module_from_spec(SPEC)
 # Read/compile directly: do not create bytecode in managed configuration.
@@ -59,7 +56,7 @@ class ReminderTests(unittest.TestCase):
         return reminder.last_full_upgrade(self.history)
 
     def remind(self):
-        return reminder.remind("/unused/herdr", [], self.state, self.today, self.history)
+        return reminder.remind(self.state, self.today, self.history)
 
     def show(self, output=None, input_data=b"\x1b"):
         output = output or FakeTerminal()
@@ -67,7 +64,7 @@ class ReminderTests(unittest.TestCase):
         terminal_input.buffer = io.BytesIO(input_data)
         environment = {
             "ARCH_UPDATE_REMINDER_AUTOMATIC": "1",
-            "ARCH_UPDATE_REMINDER_STATE_DIR": str(self.state),
+            "HERDR_PLUGIN_STATE_DIR": str(self.state),
             "ARCH_UPDATE_REMINDER_LAST_UPGRADE": "unknown",
         }
         with (
@@ -176,10 +173,10 @@ class ReminderTests(unittest.TestCase):
     def test_once_per_calendar_day_with_retry_next_day(self):
         self.show()
         with mock.patch.object(reminder, "open_popup", return_value=True) as launch:
-            self.assertFalse(reminder.remind("unused", [], self.state, date.today(), self.history))
+            self.assertFalse(reminder.remind(self.state, date.today(), self.history))
             launch.assert_not_called()
             tomorrow = date.fromordinal(date.today().toordinal() + 1)
-            self.assertTrue(reminder.remind("unused", [], self.state, tomorrow, self.history))
+            self.assertTrue(reminder.remind(self.state, tomorrow, self.history))
             launch.assert_called_once()
 
     def test_concurrent_startup_skips_instead_of_waiting(self):
@@ -187,53 +184,27 @@ class ReminderTests(unittest.TestCase):
             self.assertFalse(self.remind())
             launch.assert_not_called()
 
-    def test_help_api_subcommands_and_remote_modes_never_trigger(self):
-        arguments = [
-            ["--help"], ["--version"], ["api", "snapshot"], ["status"],
-            ["plugin", "list"], ["server"], ["session", "list"],
-            ["session", "attach", "--help"], ["session", "attach", "help"],
-            ["--session", "--help"], ["--session="], ["--session=--help"],
-            ["--session", "work", "status"], ["--remote", "host"],
-            ["--machine", "host"], ["--session", "work", "--remote", "host"],
-        ]
-        for args in arguments:
-            with self.subTest(args=args), mock.patch.object(reminder, "remind") as check:
-                reminder.launch("unused", args)
-                check.assert_not_called()
-
-    def test_local_entrypoints_preserve_named_session_target(self):
-        for args, target in (
-            ([], []), (["--handoff"], []),
-            (["--session=daily"], ["--session", "daily"]),
-            (["--session=daily", "--handoff"], ["--session", "daily"]),
-            (["--handoff", "--session=daily"], ["--session", "daily"]),
-            (["--session", "daily work"], ["--session", "daily work"]),
-            (["session", "attach", "daily"], ["--session", "daily"]),
-            (["--session", "daily", "--handoff"], ["--session", "daily"]),
-            (["--handoff", "--session", "daily"], ["--session", "daily"]),
-        ):
-            with self.subTest(args=args):
-                self.assertEqual(reminder.attach_target(args), target)
-
-    def test_other_os_and_wsl_skip(self):
-        for platform, release, kernel, environment, expected in (
-            ("linux", 'ID=arch\n', "7.0-arch", {}, True),
-            ("linux", 'ID=debian\nID_LIKE=arch\n', "7.0", {}, False),
-            ("darwin", 'ID=arch\n', "7.0", {}, False),
-            ("linux", 'ID=arch\n', "microsoft-standard-WSL2", {}, False),
-            ("linux", 'ID=arch\n', "7.0", {"WSL_INTEROP": "socket"}, False),
+    def test_startup_checks_arch_including_wsl_but_skips_other_systems(self):
+        wsl = {"WSL_INTEROP": "socket", "WSL_DISTRO_NAME": "archlinux"}
+        for platform, release, environment, expected in (
+            ("linux", 'ID=arch\n', {}, True),
+            ("linux", 'ID="arch"\n', wsl, True),
+            ("linux", 'ID=debian\nID_LIKE=arch\n', wsl, False),
+            ("darwin", 'ID=arch\n', {}, False),
         ):
             with (
-                self.subTest(platform=platform, release=release, kernel=kernel),
+                self.subTest(platform=platform, release=release, environment=environment),
                 mock.patch.object(reminder.sys, "platform", platform),
-                mock.patch.dict(os.environ, environment, clear=True),
-                mock.patch.object(Path, "read_text", autospec=True,
-                                  side_effect=lambda path: release if str(path) == "/etc/os-release" else kernel),
+                mock.patch.dict(os.environ, {**environment, "HERDR_PLUGIN_STATE_DIR": str(self.state)}, clear=True),
+                mock.patch.object(Path, "read_text", return_value=release),
+                mock.patch.object(reminder, "last_full_upgrade", return_value=None),
+                mock.patch.object(reminder, "open_popup") as launch,
             ):
-                self.assertEqual(reminder.is_arch(), expected)
-        with mock.patch.object(reminder, "is_arch", return_value=False), mock.patch.object(reminder, "remind") as check:
-            reminder.launch("unused", [])
-            check.assert_not_called()
+                reminder.startup()
+                if expected:
+                    launch.assert_called_once_with(None)
+                else:
+                    launch.assert_not_called()
 
     def test_popup_nonterminal_use_does_not_stamp(self):
         with (
@@ -244,20 +215,6 @@ class ReminderTests(unittest.TestCase):
             reminder.popup()
             lock.assert_not_called()
 
-    @unittest.skipUnless(shutil.which("fish"), "Fish is not installed")
-    def test_fish_noninteractive_passthrough_preserves_arguments_and_status(self):
-        binary = self.root / "herdr"
-        arguments = self.root / "arguments"
-        binary.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$ARGUMENTS"\nexit 17\n')
-        binary.chmod(0o755)
-        environment = {**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}", "ARGUMENTS": str(arguments)}
-        result = subprocess.run(
-            [shutil.which("fish"), "--no-config", "-c",
-             'source "$argv[1]"; herdr --session "daily work"', str(FUNCTION)],
-            env=environment, capture_output=True, text=True, timeout=3,
-        )
-        self.assertEqual(result.returncode, 17, result.stderr)
-        self.assertEqual(arguments.read_text(), "--session\ndaily work\n")
         self.assertFalse(self.state.exists())
 
 
