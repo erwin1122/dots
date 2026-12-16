@@ -108,6 +108,7 @@ binds {
     Alt+7 { focus-workspace "7"; }
     Alt+8 { focus-workspace "8"; }
     Alt+9 { focus-workspace "9"; }
+    Alt+0 repeat=false hotkey-overlay-title="Equalize column widths" { spawn-sh "exec \"$HOME/.local/bin/dots-niri-window\" equalize"; }
     Alt+Shift+1 { move-window-to-workspace "1" focus=false; }
     Alt+Shift+2 { move-window-to-workspace "2" focus=false; }
     Alt+Shift+3 { move-window-to-workspace "3" focus=false; }

@@ -112,6 +112,10 @@ class Compositor:
                 percent = args["change"]["SetProportion"]
                 gap = 0 if self.info[wid]["floating"] else self.gap
                 self.info[wid]["width"] = (self.output_width - self.struts - gap) * percent / 100 - gap
+            ws, col, _ = self.locate(wid)
+            if col is not None:
+                for member in self.columns[ws][col]:
+                    self.info[member]["width"] = self.info[wid]["width"]
         elif name == "MoveWindowToFloating":
             self.detach(wid)
             self.info[wid]["floating"] = True
@@ -128,6 +132,8 @@ class Compositor:
             if args["focus"]:
                 self.active = ws
                 self.focused = wid
+        elif name in ("FocusColumnFirst", "FocusColumnLast"):
+            self.focused = self.columns[self.active][0 if name == "FocusColumnFirst" else -1][0]
         elif name == "FocusWindow":
             self.focused = wid
             self.active = self.info[wid]["workspace_id"]
@@ -140,7 +146,63 @@ class Compositor:
             callback()
 
 
+class FirstWindowTests(unittest.TestCase):
+    @staticmethod
+    def opened(wid, workspace, floating=False):
+        return {"WindowOpenedOrChanged": {"window": {
+            "id": wid, "workspace_id": workspace, "is_floating": floating,
+        }}}
+
+    def test_only_first_open_on_each_empty_workspace_gets_full_width(self):
+        events = [
+            {"WindowsChanged": {"windows": []}},
+            self.opened(1, 1), self.opened(2, 1), self.opened(3, 2),
+            {"WindowClosed": {"id": 1}},
+            self.opened(2, 1),  # A title change must not widen the remaining window.
+            {"WindowClosed": {"id": 2}},
+            self.opened(4, 1),
+        ]
+        self.assertEqual(list(module.first_windows(events)), [1, 3, 4])
+
+    def test_snapshot_and_moves_only_update_occupancy(self):
+        events = [
+            {"WindowsChanged": {"windows": [{"id": 1, "workspace_id": 1}]}},
+            self.opened(1, 1), self.opened(1, 2), self.opened(2, 2), self.opened(3, 1),
+            self.opened(3, 1), self.opened(3, 1, floating=True), self.opened(3, 1),
+        ]
+        self.assertEqual(list(module.first_windows(events)), [3])
+
+    def test_floating_windows_keep_their_size_but_count_as_occupants(self):
+        events = [
+            self.opened(1, 1, floating=True), self.opened(2, 1),
+            self.opened(3, None), self.opened(4, 2),
+        ]
+        self.assertEqual(list(module.first_windows(events)), [4])
+
+
 class WindowBehaviorTests(unittest.TestCase):
+    def test_equalize_counts_columns_not_tabs_and_ignores_floating_and_other_workspaces(self):
+        compositor = Compositor([[1, 2], [3], [4], [5], [6]], focused=4)
+        compositor.action("MoveWindowToFloating", id=5)
+        compositor.action("MoveWindowToWorkspace", window_id=6, reference={"Id": 2}, focus=False)
+        module.WindowActions(compositor).equalize()
+        for wid in (1, 2, 3, 4):
+            self.assertAlmostEqual(compositor.info[wid]["width"], (1920 - 8) / 3 - 8)
+        self.assertEqual(compositor.info[5]["width"], 1000)
+        self.assertEqual(compositor.info[6]["width"], 1000)
+        self.assertEqual(compositor.focused, 4)
+        self.assertEqual(compositor.columns[1], [[1, 2], [3], [4]])
+
+    def test_equalize_single_column_and_empty_workspace(self):
+        compositor = Compositor([[1]], focused=1)
+        actions = module.WindowActions(compositor)
+        actions.equalize()
+        self.assertEqual(compositor.info[1]["width"], 1904)
+        compositor.active = 2
+        actions.equalize()
+        self.assertEqual(compositor.columns[2], [])
+        self.assertEqual(compositor.info[1]["width"], 1904)
+
     def test_overview_navigation_changes_workspaces_and_keeps_overview_open(self):
         compositor = Compositor([[1, 2]], focused=2)
         compositor.overview = True

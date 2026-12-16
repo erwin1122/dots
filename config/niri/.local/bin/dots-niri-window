@@ -2,6 +2,7 @@
 """Small niri IPC actions for clamped sizing and a workspace-backed scratchpad."""
 
 import argparse
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
@@ -9,6 +10,7 @@ import os
 from pathlib import Path
 import socket
 import sys
+import time
 
 STASH = "stash"
 
@@ -31,6 +33,45 @@ class IPC:
 
     def action(self, name, **arguments):
         return self.request({"Action": {name: arguments}})
+
+
+@contextmanager
+def connect(path, timeout=3):
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(timeout)
+        connection.connect(path)
+        with connection.makefile("rwb") as stream:
+            ipc = IPC(stream)
+            ipc.connection = connection
+            yield ipc
+
+
+def first_windows(events):
+    """Yield only new tiled windows whose workspace was empty just before opening."""
+    locations = {}
+    for event in events:
+        if "WindowsChanged" in event:
+            # Initial snapshot (also after a restart): never resize existing windows.
+            locations = {w["id"]: w["workspace_id"] for w in event["WindowsChanged"]["windows"]}
+        elif "WindowClosed" in event:
+            locations.pop(event["WindowClosed"]["id"], None)
+        elif "WindowOpenedOrChanged" in event:
+            window = event["WindowOpenedOrChanged"]["window"]
+            wid, workspace = window["id"], window["workspace_id"]
+            first = (wid not in locations and workspace is not None
+                     and not window["is_floating"] and workspace not in locations.values())
+            locations[wid] = workspace
+            if first:
+                yield wid
+
+
+def watch_first_windows(path):
+    # The event-stream socket becomes read-only. Keep actions on a second socket,
+    # outside the shortcut lock, and target the new window even if focus changes.
+    with connect(path, timeout=None) as events, connect(path) as actions:
+        events.request("EventStream")
+        for wid in first_windows(map(json.loads, events.stream)):
+            actions.action("SetWindowWidth", id=wid, change={"SetProportion": 100})
 
 
 def position(window):
@@ -95,6 +136,33 @@ def configured_sizing(ipc, window, output):
     return sizing_from_nodes(nodes, output["name"], workspace_name)
 
 
+def wait_for_widths(events, columns, target):
+    """Wait for client resize commits, bounded for windows with a minimum width."""
+    remaining = set(columns)
+    deadline = time.monotonic() + 0.4
+    while remaining:
+        timeout = deadline - time.monotonic()
+        if timeout <= 0:
+            return
+        events.connection.settimeout(timeout)
+        try:
+            line = events.stream.readline()
+        except TimeoutError:
+            return
+        if not line:
+            return
+        event = json.loads(line)
+        if "WindowsChanged" in event:
+            changes = ((w["id"], w["layout"]) for w in event["WindowsChanged"]["windows"])
+        elif "WindowLayoutsChanged" in event:
+            changes = event["WindowLayoutsChanged"]["changes"]
+        else:
+            continue
+        for wid, layout in changes:
+            if abs(layout["tile_size"][0] - target) <= 1:
+                remaining.discard(wid)
+
+
 class WindowActions:
     def __init__(self, ipc, sizing=None):
         self.ipc = ipc
@@ -128,6 +196,36 @@ class WindowActions:
                 best = (expected, change)
         if best is not None:
             self.ipc.action("SetWindowWidth", id=window["id"], change=best[1])
+
+    def equalize(self, events=None):
+        workspace = next((w["id"] for w in self.ipc.request("Workspaces") if w["is_focused"]), None)
+        if workspace is None:
+            return
+        # The top tile represents its entire column, including hidden tabs.
+        windows = self.ipc.request("Windows")
+        columns = {position(w)[0]: w["id"] for w in windows
+                   if w["workspace_id"] == workspace and position(w) and position(w)[1] == 1}
+        if not columns:
+            return
+        focused = next((w for w in windows if w["is_focused"]), None)
+        change = {"SetProportion": 100 / len(columns)}
+        for wid in columns.values():
+            self.ipc.action("SetWindowWidth", id=wid, change=change)
+        if len(columns) == 1 or not focused or focused["workspace_id"] != workspace:
+            return
+        # niri can keep the first column off-screen until clients commit the
+        # new widths. Fit both edges, then return to the original window.
+        if events:
+            output = self.ipc.request("FocusedOutput")
+            gap, struts, _ = configured_sizing(self.ipc, focused, output)
+            target = (output["logical"]["width"] - struts - gap) / len(columns) - gap
+            wait_for_widths(events, columns.values(), target)
+            current = self.ipc.request("FocusedWindow")
+            if not current or current["id"] != focused["id"]:
+                return
+        self.ipc.action("FocusColumnFirst")
+        self.ipc.action("FocusColumnLast")
+        self.ipc.action("FocusWindow", id=focused["id"])
 
     def navigate(self, direction):
         if self.ipc.request("OverviewState")["is_open"]:
@@ -225,36 +323,39 @@ def main():
         ("navigate", ("down", "up")),
     ):
         commands.add_parser(name).add_argument("direction", choices=choices)
-    for name in ("center", "stash", "toggle-stash"):
+    for name in ("center", "equalize", "stash", "toggle-stash", "watch-first"):
         commands.add_parser(name)
     args = parser.parse_args()
     socket_path = os.environ.get("NIRI_SOCKET")
     if not socket_path:
         parser.error("NIRI_SOCKET is unset; run this inside niri")
+    if args.command == "watch-first":
+        return watch_first_windows(socket_path)
     session = hashlib.blake2s(socket_path.encode(), digest_size=8).hexdigest()
     directory = Path(os.environ["XDG_RUNTIME_DIR"]) / f"dots-niri-{session}"
     directory.mkdir(mode=0o700, exist_ok=True)
     # Serialize key repeats and concurrent stash requests for this compositor only.
     with (directory / "actions.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        with socket.socket(socket.AF_UNIX) as connection:
-            connection.settimeout(3)
-            connection.connect(socket_path)
-            with connection.makefile("rwb") as stream:
-                actions = WindowActions(IPC(stream))
-                if args.command in ("stash", "toggle-stash"):
-                    state = directory / "stash.json"
-                    stack = json.loads(state.read_text()) if state.exists() else []
-                    stack = actions.scratchpad(args.command, stack)
-                    temporary = directory / "stash.json.tmp"
-                    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                    with os.fdopen(fd, "w") as output:
-                        json.dump(stack, output)
-                    temporary.replace(state)
-                elif args.command == "center":
-                    actions.center()
-                else:
-                    getattr(actions, args.command)(args.direction)
+        with connect(socket_path) as ipc:
+            actions = WindowActions(ipc)
+            if args.command in ("stash", "toggle-stash"):
+                state = directory / "stash.json"
+                stack = json.loads(state.read_text()) if state.exists() else []
+                stack = actions.scratchpad(args.command, stack)
+                temporary = directory / "stash.json.tmp"
+                fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w") as output:
+                    json.dump(stack, output)
+                temporary.replace(state)
+            elif args.command == "equalize":
+                with connect(socket_path) as events:
+                    events.request("EventStream")
+                    actions.equalize(events)
+            elif args.command == "center":
+                actions.center()
+            else:
+                getattr(actions, args.command)(args.direction)
 
 
 if __name__ == "__main__":

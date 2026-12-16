@@ -22,6 +22,7 @@ case "${1:-}" in
     --run)
         case "${2:-}" in
             waybar) exec waybar --config "$config/waybar.jsonc" --style "$config/waybar.css" ;;
+            first-window) exec "$HOME/.local/bin/dots-niri-window" watch-first ;;
             notifications) exec mako --config "$config/mako.conf" ;;
             wallpaper) exec "$HOME/.local/bin/dots-niri-wallpaper" --run ;;
             polkit) exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ;;

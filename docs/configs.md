@@ -81,6 +81,7 @@ No application-specific launch bindings are added beyond the launcher and Kitty.
 | `Alt+Shift+Comma` / `Alt+Shift+Period` | Expel the focused window into a new column right / left |
 | `Alt+Shift+S` | Stash the focused window |
 | `Alt+S` | Restore the newest stashed window floating on the current workspace; hide it again if that restored window is focused |
+| `Alt+0` | Divide the available width equally between columns on this workspace; keep tabs and stacks together |
 | `Alt+Space` | Open Fuzzel |
 | `Alt+Return` / `Super+Return` | Open Kitty |
 | `Super+E` | Open the default GUI file manager in the home directory |
@@ -92,7 +93,12 @@ No application-specific launch bindings are added beyond the launcher and Kitty.
 | `Ctrl+Alt+Delete` | Open the confirmed session menu |
 | Media / brightness keys | Normal playback, volume, mute, and brightness controls; volume capped at 100% |
 
-New columns default to 2/3 width. Automatic centering is disabled: a newly
+A tiled window opened on an empty workspace gets the full available width,
+not fullscreen. Further columns open at 2/3 width. Floating windows count as
+occupants but keep their own size. Moving or closing a window does not resize
+the remaining windows, and manual width adjustments are preserved.
+
+Automatic centering is disabled: a newly
 focused off-screen column aligns to the edge in its direction of travel,
 within the configured gaps. This also applies when opening a window to the
 right of a full-width terminal. `Alt+C` still centers explicitly. Consuming a

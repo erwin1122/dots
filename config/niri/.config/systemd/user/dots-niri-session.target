@@ -7,4 +7,4 @@ AssertEnvironment=NIRI_SOCKET
 Wants=dots-niri-companion@waybar.service dots-niri-companion@notifications.service
 Wants=dots-niri-companion@wallpaper.service dots-niri-companion@polkit.service
 Wants=dots-niri-companion@clipboard.service dots-niri-companion@idle.service
-Wants=dots-niri-companion@network.service
+Wants=dots-niri-companion@network.service dots-niri-companion@first-window.service
