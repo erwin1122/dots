@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=NiriMod
+GenericName=Niri Settings
+GenericName[de]=Niri-Einstellungen
+Comment=Configure niri visually and save changes to your dotfiles
+Exec=/bin/sh -c "exec ~/.local/bin/nirimod --config ~/.config/niri/config.kdl"
+Icon=preferences-desktop
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=niri;nirimod;settings;einstellungen;configuration;konfiguration;keyboard;tastatur;monitor;layout;
+StartupNotify=true

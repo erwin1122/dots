@@ -15,11 +15,6 @@ if not status is-interactive
     return
 end
 
-# Show system info on shell start (only if installed)
-if type -q fastfetch
-    fastfetch
-end
-
 # Cursor styles: block (blinking) in normal/visual mode, line in insert mode
 set fish_cursor_default block blink
 set fish_cursor_insert line blink

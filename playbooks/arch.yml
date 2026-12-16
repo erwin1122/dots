@@ -1,5 +1,5 @@
 ---
-- name: Build the Arch Hyprland and Caelestia workstation
+- name: Provision the selected Arch application profile and desktop
   hosts: localhost
   connection: local
   gather_facts: true
@@ -31,6 +31,12 @@
         fail_msg: >-
           This playbook supports Arch Linux only. Distribution-specific roles
           will be added before enabling another platform.
+      tags: always
+
+    - name: Require a supported desktop backend
+      ansible.builtin.assert:
+        that: dotfiles_desktop in arch_desktop_backend_packages
+        fail_msg: Choose dotfiles_desktop=niri or dotfiles_desktop=hyprland.
       tags: always
 
     - name: Require a supported profile

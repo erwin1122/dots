@@ -1,0 +1,53 @@
+{
+  "layer": "top",
+  "position": "bottom",
+  "height": 34,
+  "margin-top": 0,
+  "margin-right": 8,
+  "margin-bottom": 8,
+  "margin-left": 8,
+  "spacing": 8,
+  "fixed-center": true,
+  "modules-left": ["niri/workspaces"],
+  "modules-center": ["clock"],
+  "modules-right": ["tray", "wireplumber", "network"],
+  "niri/workspaces": {
+    "all-outputs": true,
+    "sort-by-name": true,
+    "format": "{name}",
+    "display-condition": "keep-named",
+    // Only the named workspaces 1 through 9 belong on the bar.
+    "ignore-workspaces": ["^(?![1-9]$).*"],
+    "disable-markup": true
+  },
+  "clock": {
+    "format": "{:%a %d.%m.  %H:%M}",
+    "tooltip-format": "{:%A, %d. %B %Y}"
+  },
+  "tray": {
+    "icon-size": 16,
+    "spacing": 10
+  },
+  "wireplumber": {
+    "format": "VOL {volume}%",
+    "format-muted": "Muted",
+    "tooltip-format": "{node_name}",
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-click-right": "pavucontrol",
+    "scroll-step": 5,
+    "max-volume": 100
+  },
+  "network": {
+    "format-wifi": "Wi-Fi {essid}",
+    "format-ethernet": "LAN",
+    "format-linked": "Connecting",
+    "format-disconnected": "Offline",
+    "format-disabled": "Wi-Fi off",
+    "format-alt": "{ifname} {ipaddr}",
+    "on-click": "nm-connection-editor",
+    "tooltip-format": "{ifname}: {ipaddr}",
+    "tooltip-format-wifi": "{essid} · {signalStrength}%\n{ifname}: {ipaddr}",
+    "tooltip-format-disconnected": "No network connection",
+    "max-length": 26
+  }
+}

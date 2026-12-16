@@ -1,0 +1,16 @@
+[Unit]
+Description=Dots niri companion (%i)
+Requisite=niri.service graphical-session.target
+After=niri.service graphical-session.target
+PartOf=niri.service graphical-session.target dots-niri-session.target
+AssertEnvironment=NIRI_SOCKET
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/dots-niri-session --run %i
+Slice=session.slice
+KillMode=control-group
+TimeoutStopSec=5
+UMask=0077
+Restart=on-failure
+RestartSec=2

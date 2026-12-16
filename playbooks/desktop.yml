@@ -1,0 +1,62 @@
+---
+- name: Install only the selected Arch desktop and its configuration
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: false
+  vars_files:
+    - ../group_vars/all.yml
+    - ../group_vars/Archlinux.yml
+
+  pre_tasks:
+    - name: Require Arch Linux and a normal target user
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Archlinux'
+          - ansible_facts.user_id != 'root'
+          - dotfiles_user != 'root'
+        fail_msg: Run this playbook on Arch as your normal user with --ask-become-pass.
+      tags: always
+
+    - name: Require a supported desktop backend
+      ansible.builtin.assert:
+        that: dotfiles_desktop in arch_desktop_backend_packages
+        fail_msg: Choose dotfiles_desktop=niri or dotfiles_desktop=hyprland.
+      tags: always
+
+    - name: Select only the desktop configuration
+      ansible.builtin.set_fact:
+        dotfiles_resolved_applications: []
+        dotfiles_profile_features:
+          desktop: true
+          caelestia: "{{ dotfiles_desktop == 'hyprland' }}"
+      tags: always
+
+    - name: Gather package facts for legacy AUR prerequisites
+      ansible.builtin.package_facts:
+        manager: auto
+      when: dotfiles_desktop == 'hyprland'
+      tags: [aur]
+
+    - name: Create the legacy installer log directory
+      ansible.builtin.file:
+        path: "{{ dotfiles_home }}/.cache/dots"
+        state: directory
+        mode: "0755"
+      when: dotfiles_desktop == 'hyprland'
+      tags: [aur, caelestia]
+
+  roles:
+    - role: desktop
+      become: true
+      tags: [desktop]
+    - role: aur
+      become: true
+      when: dotfiles_desktop == 'hyprland'
+      tags: [aur]
+    - role: caelestia
+      become: true
+      when: dotfiles_desktop == 'hyprland'
+      tags: [caelestia]
+    - role: configs
+      tags: [configs]

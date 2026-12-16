@@ -1,13 +1,32 @@
-- name: Install Hyprland desktop applications
+- name: Require a supported desktop backend
+  ansible.builtin.assert:
+    that: dotfiles_desktop in arch_desktop_backend_packages
+    fail_msg: Choose dotfiles_desktop=niri or dotfiles_desktop=hyprland.
+
+- name: Install the selected desktop and shared services
   ansible.builtin.package:
-    name: "{{ arch_desktop_packages }}"
+    name: "{{ arch_desktop_common_packages + arch_desktop_backend_packages[dotfiles_desktop] }}"
     state: present
 
-- name: Replace JACK2 with PipeWire's JACK implementation
+- name: Install the pinned NiriMod settings editor for the target user
   ansible.builtin.command:
-    cmd: pacman -S --needed --noconfirm --ask 4 pipewire-jack
-  when: "'pipewire-jack' not in ansible_facts.packages"
-  changed_when: true
+    argv:
+      - /usr/bin/uv
+      - pip
+      - install
+      - --python
+      - /usr/bin/python
+      - --prefix
+      - "{{ dotfiles_home }}/.local"
+      - --no-python-downloads
+      - "nirimod @ https://github.com/srinivasr/nirimod/archive/{{ arch_nirimod_revision }}.tar.gz"
+  become: true
+  become_user: "{{ dotfiles_user }}"
+  environment:
+    HOME: "{{ dotfiles_home }}"
+  register: nirimod_install
+  changed_when: "'Installed ' in nirimod_install.stderr or 'Uninstalled ' in nirimod_install.stderr"
+  when: dotfiles_desktop == 'niri'
 
 - name: Enable NetworkManager
   ansible.builtin.systemd_service:

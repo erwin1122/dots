@@ -26,7 +26,8 @@ if [[ "${ID:-}" == "debian" ]]; then
 else
   platform="arch"
   profile="${1:-full}"
-  playbook="arch-hyprland-caelestia.yml"
+  playbook="arch.yml"
+  desktop="${DOTS_DESKTOP:-niri}"
   supported_apps=(
     bash fish tmux tmux-plugin-manager kitty neovim git github-cli fzf fd
     ripgrep bat eza btop fastfetch zoxide starship lazygit lazydocker tldr
@@ -35,7 +36,7 @@ else
     signal-desktop spotify localsend
     nautilus libreoffice gnome-disk-utility gnome-calculator
     mpv obs-studio kdenlive pinta xournalpp imv
-    virt-manager docker claude-code github-copilot-cli opencode steam herdr omp
+    virt-manager docker claude-code github-copilot-cli opencode steam herdr omp nnn
   )
 fi
 selected_apps=()
@@ -64,6 +65,10 @@ Arch Linux profiles:
   server       Command-line, development, containers, and AI tools
   custom       Install only the app IDs supplied after the profile
   select       Interactively choose app IDs from the terminal
+
+Arch desktop backend (full/workstation only):
+  DOTS_DESKTOP=niri      Scrolling desktop with Waybar (default)
+  DOTS_DESKTOP=hyprland  Legacy Hyprland with Caelestia and hyprmod
 EOF
   fi
   printf '\nAvailable app IDs:\n%s\n' "${supported_apps[*]}"
@@ -100,6 +105,11 @@ if [[ "${platform}" == "debian" ]]; then
 elif ! command -v pacman >/dev/null 2>&1; then
   printf '%s\n' "This bootstrap supports Arch Linux and Debian 13 (trixie) on ARM64 only." >&2
   exit 1
+fi
+
+if [[ "${platform}" == "arch" && "${desktop}" != "niri" && "${desktop}" != "hyprland" ]]; then
+  printf '%s\n' "Unsupported desktop backend: ${desktop}. Choose niri or hyprland." >&2
+  exit 2
 fi
 
 case "${profile}" in
@@ -194,8 +204,8 @@ fi
 
 if [[ "${platform}" == "arch" && "${profile}" != "server" ]]; then
   available_mb=$(df -Pm "${HOME}" | awk 'NR==2 {print $4}')
-  # workstation/full include Caelestia: the quickshell AUR build
-  # temporarily needs several GB (observed OOM at ~3.5 GB free).
+  # Full desktop profiles include several AUR applications; legacy Caelestia
+  # also builds Quickshell. Reserve room for temporary build trees.
   if [[ "${profile}" == "custom" ]]; then
     required_mb=3000
   else
@@ -204,8 +214,8 @@ if [[ "${platform}" == "arch" && "${profile}" != "server" ]]; then
   if (( available_mb < required_mb )); then
     printf '%s\n' \
       "Only ${available_mb} MB of disk space is available under ${HOME}." \
-      "The ${profile} profile needs about ${required_mb} MB free: AUR builds" \
-      "(e.g. quickshell for Caelestia) temporarily use several GB." >&2
+      "The ${profile} profile needs about ${required_mb} MB free:" \
+      "application downloads and temporary AUR builds use several GB." >&2
     printf '  Free space and re-run, or use a smaller profile:\n' >&2
     printf '  curl -fsSL https://raw.githubusercontent.com/erwin1122/dots/main/bootstrap.sh | bash -s -- server\n' >&2
     exit 1
@@ -231,6 +241,9 @@ extra_vars_file="$(mktemp)"
   printf 'dotfiles_user: %s\n' "${USER}"
   printf 'dotfiles_home: %s\n' "${HOME}"
   printf 'dotfiles_profile: %s\n' "${profile}"
+  if [[ "${platform}" == "arch" ]]; then
+    printf 'dotfiles_desktop: %s\n' "${desktop}"
+  fi
   if [[ "${#selected_apps[@]}" -eq 0 ]]; then
     printf 'dotfiles_selected_apps: []\n'
   else

@@ -1,0 +1,10 @@
+[Unit]
+Description=Companions for the dots niri session
+Requisite=niri.service graphical-session.target
+After=niri.service graphical-session.target
+PartOf=niri.service graphical-session.target
+AssertEnvironment=NIRI_SOCKET
+Wants=dots-niri-companion@waybar.service dots-niri-companion@notifications.service
+Wants=dots-niri-companion@wallpaper.service dots-niri-companion@polkit.service
+Wants=dots-niri-companion@clipboard.service dots-niri-companion@idle.service
+Wants=dots-niri-companion@network.service

@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Choose a wallpaper, keeping its original bytes in the managed niri config."""
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+DEFAULT = "wallpaper.svg"
+CUSTOM = "wallpaper-selected"
+SERVICE = "dots-niri-companion@wallpaper.service"
+
+
+def validate_image(path):
+    import gi
+
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf, GLib
+
+    try:
+        GdkPixbuf.Pixbuf.new_from_file(str(path))
+    except GLib.Error as error:
+        raise ValueError(f"not a supported image: {error.message}") from error
+
+
+def save_choice(preference, source, name):
+    # Resolve the per-file deployment symlink: both preference and image belong
+    # in dots, not in an unmanaged home-directory file or the original location.
+    directory = preference.parent
+    image_temp = None
+    preference_temp = None
+    try:
+        if name == CUSTOM:
+            source = Path(source)
+            if not source.is_file():
+                raise ValueError("choose a regular image file")
+            with tempfile.NamedTemporaryFile(dir=directory, prefix=".wallpaper-", delete=False) as temp:
+                image_temp = Path(temp.name)
+            shutil.copy2(source, image_temp)
+            validate_image(image_temp)
+        else:
+            validate_image(directory / DEFAULT)
+        with tempfile.NamedTemporaryFile(mode="w", dir=directory, prefix=".wallpaper-", delete=False) as temp:
+            preference_temp = Path(temp.name)
+            temp.write(name + "\n")
+        if image_temp is not None:
+            image_temp.replace(directory / CUSTOM)
+        preference_temp.replace(preference)
+    finally:
+        for path in (image_temp, preference_temp):
+            if path is not None:
+                path.unlink(missing_ok=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--choose", action="store_true", help="open the graphical image chooser")
+    actions.add_argument("--default", action="store_true", help="restore the bundled landscape")
+    actions.add_argument("--run", action="store_true", help="run swaybg with the saved wallpaper")
+    parser.add_argument("image", nargs="?", help="image to copy into dots (use -- before a leading dash)")
+    args = parser.parse_args(argv)
+    if args.image is not None and (args.choose or args.default or args.run):
+        parser.error("IMAGE cannot be combined with --choose, --default or --run")
+    if args.image is None and not (args.choose or args.default or args.run):
+        parser.error("provide IMAGE, --choose, --default or --run")
+    if "niri" not in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
+        parser.exit(1, "dots-niri-wallpaper: only available in a niri session\n")
+
+    config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "niri"
+    try:
+        preference = (config / "wallpaper.conf").resolve(strict=True)
+        if args.run:
+            name = preference.read_text().strip()
+            if name not in (DEFAULT, CUSTOM):
+                raise ValueError("wallpaper.conf must name wallpaper.svg or wallpaper-selected")
+            os.execvp("swaybg", ["swaybg", "--image", str(preference.parent / name), "--mode", "fill"])
+            return 0
+        source = args.image
+        if args.choose:
+            choice = subprocess.run(
+                ["zenity", "--file-selection", "--title=Choose wallpaper",
+                 "--file-filter=Images | *.png *.jpg *.jpeg *.webp *.svg *.gif *.bmp *.tif *.tiff",
+                 "--file-filter=All files | *"],
+                text=True, stdout=subprocess.PIPE,
+            )
+            if choice.returncode == 1:
+                return 0
+            choice.check_returncode()
+            source = choice.stdout.removesuffix("\n")
+            if not source:
+                return 0
+        save_choice(preference, source, DEFAULT if args.default else CUSTOM)
+        subprocess.run(["systemctl", "--user", "restart", SERVICE], check=True)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        print(f"dots-niri-wallpaper: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

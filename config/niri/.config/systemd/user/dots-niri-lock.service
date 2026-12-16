@@ -1,0 +1,16 @@
+[Unit]
+Description=Readiness-aware lock for the dots niri session
+Requisite=niri.service graphical-session.target
+After=niri.service graphical-session.target
+PartOf=niri.service graphical-session.target dots-niri-session.target
+AssertEnvironment=NIRI_SOCKET
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=%h/.local/bin/dots-niri-lock --service
+Slice=session.slice
+KillMode=control-group
+TimeoutStartSec=10
+TimeoutStopSec=5
+UMask=0077

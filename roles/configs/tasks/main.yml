@@ -30,6 +30,11 @@
              if (dotfiles_resolved_applications
                  | intersect(['bash', 'fish', 'neovim', 'herdr']) | length > 0)
              else [])
+          + (['niri']
+             if (dotfiles_profile_features.desktop | default(false) | bool
+                 and dotfiles_desktop | default('niri') == 'niri'
+                 and 'niri' in configs_available_ids)
+             else [])
           + (['caelestia']
              if (dotfiles_profile_features.caelestia | default(false) | bool
                  and 'caelestia' in configs_available_ids)

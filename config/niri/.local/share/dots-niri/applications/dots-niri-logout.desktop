@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Log out
+Name[de]=Abmelden
+Comment=Confirm ending the niri session
+Exec=/bin/sh -c "exec ~/.local/bin/dots-niri-session-menu logout"
+Icon=system-log-out
+Terminal=false
+Categories=System;
+Keywords=logout;log out;abmelden;session;sitzung;

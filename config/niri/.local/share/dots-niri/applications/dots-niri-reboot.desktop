@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Reboot
+Name[de]=Neustart
+Comment=Confirm restarting the computer
+Exec=/bin/sh -c "exec ~/.local/bin/dots-niri-session-menu reboot"
+Icon=system-reboot
+Terminal=false
+Categories=System;
+Keywords=reboot;restart;neustart;session;sitzung;

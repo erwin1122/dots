@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""Small niri IPC actions for clamped sizing and a workspace-backed scratchpad."""
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import socket
+import sys
+
+STASH = "stash"
+
+
+class IPC:
+    def __init__(self, stream):
+        self.stream = stream
+
+    def request(self, request):
+        self.stream.write(json.dumps(request).encode() + b"\n")
+        self.stream.flush()
+        line = self.stream.readline()
+        if not line:
+            raise RuntimeError("niri closed the IPC connection")
+        reply = json.loads(line)
+        if "Err" in reply:
+            raise RuntimeError(reply["Err"])
+        result = reply["Ok"]
+        return next(iter(result.values())) if isinstance(result, dict) else result
+
+    def action(self, name, **arguments):
+        return self.request({"Action": {name: arguments}})
+
+
+def position(window):
+    return window["layout"]["pos_in_scrolling_layout"]
+
+
+def same_column(first, second):
+    a, b = position(first), position(second)
+    return (a is not None and b is not None
+            and first["workspace_id"] == second["workspace_id"] and a[0] == b[0])
+
+
+def focus_order(window):
+    timestamp = window.get("focus_timestamp")
+    return (timestamp["secs"], timestamp["nanos"]) if timestamp is not None else (0, 0)
+
+
+def sizing_from_nodes(nodes, output_name, workspace_name):
+    """Apply niri's root, output and named-workspace layout settings in order."""
+    gap, left, right = 16, 0, 0
+    presets = (("proportion", 1 / 3), ("proportion", 0.5), ("proportion", 2 / 3))
+
+    def apply(layout):
+        nonlocal gap, left, right, presets
+        for child in layout.children:
+            if child.name == "gaps":
+                gap = float(child.args[0])
+            elif child.name == "struts":
+                for strut in child.children:
+                    if strut.name == "left":
+                        left = float(strut.args[0])
+                    elif strut.name == "right":
+                        right = float(strut.args[0])
+            elif child.name == "preset-column-widths":
+                presets = tuple((size.name, float(size.args[0])) for size in child.children
+                                if size.name in ("proportion", "fixed"))
+
+    for node in nodes:
+        if node.name == "layout":
+            apply(node)
+    for kind, name in (("output", output_name), ("workspace", workspace_name)):
+        for node in nodes:
+            if node.name == kind and node.args and node.args[0] == name:
+                for child in node.children:
+                    if child.name == "layout":
+                        apply(child)
+    return gap, left + right, presets
+
+
+def configured_sizing(ipc, window, output):
+    # Reuse the installed editor's KDL/include parser, rather than assuming that
+    # GUI-adjustable gaps and presets still have their original hardcoded values.
+    from nirimod import kdl_parser
+
+    config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "niri/config.kdl"
+    kdl_parser.set_paths(config)
+    nodes, _ = kdl_parser.load_niri_config_multi()
+    workspace_name = None
+    if any(n.name == "workspace" and any(c.name == "layout" for c in n.children) for n in nodes):
+        workspace_name = next((w["name"] for w in ipc.request("Workspaces")
+                               if w["id"] == window["workspace_id"]), None)
+    return sizing_from_nodes(nodes, output["name"], workspace_name)
+
+
+class WindowActions:
+    def __init__(self, ipc, sizing=None):
+        self.ipc = ipc
+        self.sizing = sizing
+
+    def width(self, direction):
+        window = self.ipc.request("FocusedWindow")
+        if window is None:
+            return
+        output = self.ipc.request("FocusedOutput")
+        if output is None or output["logical"] is None:
+            return
+        gap, struts, presets = self.sizing if self.sizing is not None else configured_sizing(self.ipc, window, output)
+        current = window["layout"]["tile_size"][0]
+        gap = 0 if window["is_floating"] else gap
+        full = max(1, output["logical"]["width"] - struts) - gap
+        decoration = current - window["layout"]["window_size"][0]
+        best = None
+        for kind, value in presets:
+            if kind == "proportion":
+                expected = full * value - gap
+                change = {"SetProportion": value * 100}
+            else:
+                expected = value + decoration
+                change = {"SetFixed": int(value)}
+            if direction == "increase":
+                eligible = expected > current + 1 and (best is None or expected < best[0])
+            else:
+                eligible = expected < current - 1 and (best is None or expected > best[0])
+            if eligible:
+                best = (expected, change)
+        if best is not None:
+            self.ipc.action("SetWindowWidth", id=window["id"], change=best[1])
+
+    def navigate(self, direction):
+        if self.ipc.request("OverviewState")["is_open"]:
+            action = "FocusWorkspaceDown" if direction == "down" else "FocusWorkspaceUp"
+        else:
+            action = "FocusWindowDownOrTop" if direction == "down" else "FocusWindowUpOrBottom"
+        self.ipc.action(action)
+
+    def center(self):
+        window = self.ipc.request("FocusedWindow")
+        if window is not None:
+            if window["is_floating"]:
+                self.ipc.action("CenterWindow", id=window["id"])
+            else:
+                self.ipc.action("CenterColumn")
+
+    def consume(self, direction):
+        windows = self.ipc.request("Windows")
+        target = next((w for w in windows if w["is_focused"]), None)
+        if target is None or position(target) is None:
+            return
+        delta = -1 if direction == "left" else 1
+        neighbor = position(target)[0] + delta
+        source = next((w for w in windows
+                       if w["workspace_id"] == target["workspace_id"]
+                       and position(w) == [neighbor, 1]), None)
+        if source is None:
+            return
+        # Operate by ID, without focusing the neighbor. Multi-window source columns
+        # first expel their top window toward the target, then merge that singleton.
+        action = "ConsumeOrExpelWindowRight" if direction == "left" else "ConsumeOrExpelWindowLeft"
+        multiple = any(w["id"] != source["id"] and same_column(w, source) for w in windows)
+        self.ipc.action(action, id=source["id"])
+        if multiple:
+            # Requests are not atomic: don't merge into a different column if either
+            # participant closed or was moved by another input between the actions.
+            updated = {w["id"]: w for w in self.ipc.request("Windows")}
+            source_now, target_now = updated.get(source["id"]), updated.get(target["id"])
+            if (source_now is not None and target_now is not None
+                    and position(source_now) is not None and position(target_now) is not None
+                    and source_now["workspace_id"] == target_now["workspace_id"]
+                    and position(source_now)[0] == position(target_now)[0] + delta
+                    and not any(w["id"] != source_now["id"] and same_column(w, source_now)
+                                for w in updated.values())):
+                self.ipc.action(action, id=source["id"])
+
+    def expel(self, direction):
+        windows = self.ipc.request("Windows")
+        focused = next((w for w in windows if w["is_focused"]), None)
+        if focused is not None and any(w["id"] != focused["id"] and same_column(w, focused)
+                                       for w in windows):
+            action = "ConsumeOrExpelWindowLeft" if direction == "left" else "ConsumeOrExpelWindowRight"
+            self.ipc.action(action, id=focused["id"])
+
+    def scratchpad(self, command, stack):
+        windows = {w["id"]: w for w in self.ipc.request("Windows")}
+        workspaces = self.ipc.request("Workspaces")
+        stash = next(w for w in workspaces if w["name"] == STASH)
+        active = next((w for w in workspaces if w["is_focused"]), None)
+        stack = [wid for wid in stack if wid in windows]
+        # Recover windows moved successfully just before a previous helper was killed.
+        orphans = (w for w in windows.values()
+                   if w["workspace_id"] == stash["id"] and w["id"] not in stack)
+        stack.extend(w["id"] for w in sorted(orphans, key=focus_order))
+        if active is None or active["id"] == stash["id"]:
+            return stack
+        focused = next((w for w in windows.values() if w["is_focused"]), None)
+        if command == "stash" or (focused is not None and focused["id"] in stack):
+            if focused is not None:
+                wid = focused["id"]
+                self.ipc.action("MoveWindowToWorkspace", window_id=wid,
+                                reference={"Name": STASH}, focus=False)
+                if wid in stack:
+                    stack.remove(wid)
+                stack.append(wid)
+        else:
+            wid = next((wid for wid in reversed(stack)
+                        if windows[wid]["workspace_id"] == stash["id"]), None)
+            if wid is not None:
+                self.ipc.action("MoveWindowToFloating", id=wid)
+                self.ipc.action("MoveWindowToWorkspace", window_id=wid,
+                                reference={"Id": active["id"]}, focus=False)
+                self.ipc.action("FocusWindow", id=wid)
+                self.ipc.action("CenterWindow", id=wid)
+        return stack
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name, choices in (
+        ("width", ("increase", "decrease")),
+        ("consume", ("left", "right")),
+        ("expel", ("left", "right")),
+        ("navigate", ("down", "up")),
+    ):
+        commands.add_parser(name).add_argument("direction", choices=choices)
+    for name in ("center", "stash", "toggle-stash"):
+        commands.add_parser(name)
+    args = parser.parse_args()
+    socket_path = os.environ.get("NIRI_SOCKET")
+    if not socket_path:
+        parser.error("NIRI_SOCKET is unset; run this inside niri")
+    session = hashlib.blake2s(socket_path.encode(), digest_size=8).hexdigest()
+    directory = Path(os.environ["XDG_RUNTIME_DIR"]) / f"dots-niri-{session}"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    # Serialize key repeats and concurrent stash requests for this compositor only.
+    with (directory / "actions.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.settimeout(3)
+            connection.connect(socket_path)
+            with connection.makefile("rwb") as stream:
+                actions = WindowActions(IPC(stream))
+                if args.command in ("stash", "toggle-stash"):
+                    state = directory / "stash.json"
+                    stack = json.loads(state.read_text()) if state.exists() else []
+                    stack = actions.scratchpad(args.command, stack)
+                    temporary = directory / "stash.json.tmp"
+                    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                    with os.fdopen(fd, "w") as output:
+                        json.dump(stack, output)
+                    temporary.replace(state)
+                elif args.command == "center":
+                    actions.center()
+                else:
+                    getattr(actions, args.command)(args.direction)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, json.JSONDecodeError) as error:
+        print(f"dots-niri-window: {error}", file=sys.stderr)
+        sys.exit(1)

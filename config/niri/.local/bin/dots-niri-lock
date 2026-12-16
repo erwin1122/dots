@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Serialize lock requests and wait for compositor-confirmed lock readiness."""
+
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+
+
+def serve_lock():
+    config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    read_fd, write_fd = os.pipe()
+    try:
+        locker = subprocess.Popen(
+            [
+                "swaylock",
+                "--config", str(config / "niri/swaylock.conf"),
+                "--ready-fd", str(write_fd),
+            ],
+            pass_fds=(write_fd,),
+        )
+    finally:
+        os.close(write_fd)
+    try:
+        ready = os.read(read_fd, 1)
+    finally:
+        os.close(read_fd)
+    if ready != b"\n":
+        return locker.wait() or 1
+
+    # Keep swaylock in the foreground: the service tracks it until unlock.
+    # READY=1, unlike merely spawning a process, releases waiting lock callers.
+    address = os.environ["NOTIFY_SOCKET"]
+    if address.startswith("@"):
+        address = "\0" + address[1:]
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notify:
+        notify.connect(address)
+        notify.sendall(b"READY=1")
+    return locker.wait()
+
+
+def main():
+    if "niri" not in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
+        sys.exit("dots-niri-lock: only available in a niri session")
+    if sys.argv[1:] == ["--service"]:
+        return serve_lock()
+    if sys.argv[1:]:
+        sys.exit("usage: dots-niri-lock")
+    # systemd coalesces simultaneous starts and waits for Type=notify readiness.
+    os.execvp("systemctl", ["systemctl", "--user", "start", "dots-niri-lock.service"])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

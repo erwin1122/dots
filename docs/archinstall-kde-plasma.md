@@ -1,8 +1,8 @@
 # Archinstall: KDE Plasma, Wayland, and SDDM
 
-This guide prepares a fresh Arch Linux machine for this Hyprland and Caelestia
-setup. It installs KDE Plasma on Wayland with SDDM first, so Plasma remains
-available as a known-good fallback after Hyprland and Caelestia are installed.
+This guide prepares a fresh Arch Linux machine for the default niri desktop.
+It installs KDE Plasma on Wayland with SDDM first, so Plasma remains available
+as a known-good fallback. Hyprland + Caelestia is an optional legacy backend.
 
 The guide targets a QEMU/KVM virtual machine, but the installer choices also
 apply to a physical UEFI machine. **Selecting a disk in Archinstall erases its
@@ -45,8 +45,8 @@ contents.** Do not use this guide on a disk with data you want to keep.
 5. Review the summary carefully, especially the selected disk, then install.
 6. Reboot, remove the ISO, and sign in to **Plasma (Wayland)** through SDDM.
 
-Do not remove KDE Plasma or SDDM: they are the fallback session while
-Hyprland/Caelestia is being developed and tested.
+Do not remove KDE Plasma or SDDM: they remain the fallback session while
+trying niri or the optional Hyprland/Caelestia backend.
 
 ## Copyable Archinstall settings
 
@@ -114,7 +114,12 @@ Open a terminal in Plasma as the normal user and run:
 curl -fsSL https://raw.githubusercontent.com/erwin1122/dots/main/bootstrap.sh | bash
 ```
 
-The first run installs Hyprland, Caelestia Shell v2, required services, and
-the currently defined application roles. After it succeeds, log out through
-SDDM and choose the Hyprland session. Plasma remains selectable from the same
-session menu.
+The first run installs niri, its companion desktop tools, required services,
+and the full application profile. It does not log out or restart the current
+session. When ready, log out yourself and choose **niri** in SDDM. Plasma
+remains selectable from the same session menu.
+
+For the optional legacy backend, pass `DOTS_DESKTOP=hyprland` to `bash` as
+shown in [the application guide](applications.md). For an existing installation,
+use the [desktop-only migration](configs.md#niri-desktop-and-migration) instead
+of rerunning the full bootstrap.

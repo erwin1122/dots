@@ -9,9 +9,9 @@ configuration. Debian has a separate catalog in `group_vars/Debian.yml`.
 
 | Profile | Contents |
 |---|---|
-| `full` | Daily-driver desktop: every group below, including Steam |
+| `full` | Daily-driver niri desktop and application groups below, including Steam |
 | `workstation` | `full` without the gaming group |
-| `server` | Shell/CLI, development, containers, and AI tools; no Hyprland or Caelestia |
+| `server` | Shell/CLI, development, containers, and AI tools; no graphical desktop |
 | `custom` | Only explicitly supplied application IDs; no desktop profile is implied |
 
 Use a named profile:
@@ -19,6 +19,39 @@ Use a named profile:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/erwin1122/dots/main/bootstrap.sh | bash -s -- workstation
 ```
+
+Arch `full` and `workstation` default to `dotfiles_desktop=niri`. To choose
+the retained Hyprland + Caelestia backend instead:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/erwin1122/dots/main/bootstrap.sh | DOTS_DESKTOP=hyprland bash -s -- workstation
+# From an existing checkout:
+DOTS_DESKTOP=hyprland bash ~/dots/bootstrap.sh workstation
+```
+
+`DOTS_DESKTOP=niri|hyprland` is validated before provisioning and passed to
+Ansible as `dotfiles_desktop`. `server`, `custom`, and `select` do not imply
+a desktop regardless of that setting. Debian's supported profiles and package
+selection are unchanged.
+
+For an existing Arch installation, install just the desktop and its configs
+without updating the checkout or reinstalling application profiles:
+
+```bash
+cd ~/dots
+ansible-playbook playbooks/desktop.yml --ask-become-pass
+# Optional legacy backend:
+ansible-playbook playbooks/desktop.yml --ask-become-pass -e dotfiles_desktop=hyprland
+```
+
+Run as the normal target user; only the system-package roles elevate privileges.
+The default niri path uses official repository packages and a pinned NiriMod
+Python source release; it does not run the AUR role. The legacy path additionally
+builds Yay if needed and installs
+Caelestia and hyprmod through the AUR. The playbook does not upgrade the whole
+system or refresh package databases; keep Arch up to date normally before
+using it. It does not change SDDM, remove fallback desktops, or end the session.
+See [migration and keybindings](configs.md#niri-desktop-and-migration).
 
 Install individual applications without a desktop profile:
 
@@ -92,7 +125,7 @@ space; use `custom` if those server-profile tools are not needed.
 
 | Group | Application IDs | Source |
 |---|---|---|
-| Shell and CLI | `bash`, `fish`, `tmux`, `tmux-plugin-manager`, `fzf`, `fd`, `ripgrep`, `bat`, `eza`, `btop`, `fastfetch`, `zoxide`, `starship`, `lazygit`, `tldr` | Arch; `tmux-plugin-manager` from AUR |
+| Shell and CLI | `bash`, `fish`, `tmux`, `tmux-plugin-manager`, `fzf`, `fd`, `ripgrep`, `bat`, `eza`, `btop`, `fastfetch`, `zoxide`, `starship`, `lazygit`, `tldr`, `nnn` | Arch; `tmux-plugin-manager` from AUR |
 | Development | `neovim`, `git`, `github-cli`, `clang`, `rust`, `dotnet-sdk`, `luarocks`, `mise`, `tree-sitter-cli` | Arch |
 | Terminal | `kitty`, `lazydocker` | Arch |
 | Browser and knowledge | `firefox-developer-edition`, `librewolf`, `bitwarden`, `obsidian`, `typora` | Arch; `typora` from AUR |
@@ -103,11 +136,24 @@ space; use `custom` if those server-profile tools are not needed.
 | Containers | `docker` | Arch; also installs Docker Compose and Lazydocker |
 | AI coding tools | `claude-code`, `github-copilot-cli`, `opencode`, `herdr`, `omp` | AUR for Claude Code and the Copilot CLI binary; Arch for OpenCode; GitHub release binaries for Herdr and omp |
 | Gaming | `steam` | Arch `multilib`; only in `full` |
-| Desktop tools | `hyprmod` | AUR; GTK4/libadwaita settings UI for Hyprland |
+| Legacy desktop tool | `hyprmod` | AUR; installed only with the Hyprland backend (or explicit custom selection) |
 
 The `firefox-developer-edition` entry also installs the German language pack.
-Caelestia's default Firefox and Foot components are disabled: this setup uses
-Firefox Developer Edition plus LibreWolf and Kitty instead.
+For the optional legacy backend, Caelestia's default Firefox and Foot components
+are disabled: this setup uses Firefox Developer Edition plus LibreWolf and Kitty
+instead. Niri does not install Caelestia, Hyprland components, or hyprmod.
+
+Niri's desktop package set includes Waybar, Fuzzel, Mako, Swaylock, Swayidle,
+Swaybg, Xwayland Satellite, Kitty, Python, jq, clipboard tools, screenshot
+tools, brightness/player/audio controls, NetworkManager and its tray applet,
+a polkit agent, GNOME Keyring, GTK/GNOME portals, fonts, and the GTK/Zenity
+runtime for the wallpaper chooser and NiriMod settings editor. These are desktop
+dependencies, not additional application-profile selections.
+
+`nnn` is included in Arch's shared CLI group (`full`, `workstation`, and
+`server`) and is also selectable through `custom nnn`. The existing Fish
+wrapper does not install its binary. Nautilus and Thunar remain the graphical
+file managers in the desktop setup.
 
 ## Arch release binaries
 
@@ -135,7 +181,9 @@ profile viable on moderately sized VM disks.
 ## Configuration migration
 
 Application configuration lives in [`config/`](../config) and is deployed by
-the `configs` role as symlinks into `$HOME`, but only for applications that
-are installed in the same playbook run. See
+the `configs` role as symlinks into `$HOME` for selected applications. Desktop
+profiles automatically add the selected backend's configuration; the standalone
+desktop playbook deploys only that backend. Configuration-only selection also
+supports `niri` directly without installing any packages. See
 [`docs/configs.md`](configs.md) for the full catalog, layout convention, and
 behavior.

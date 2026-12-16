@@ -5,6 +5,217 @@ your home directory by the `configs` Ansible role. This file is the overview:
 which applications have managed configuration, where the source lives, and
 where it lands on the target system.
 
+## Niri desktop and migration
+
+Arch `full` and `workstation` now select niri by default. All desktop-specific
+configuration, including companion tools, helper scripts, portal preferences,
+and session user units, lives together under `config/niri/`. The deployment
+role selects this package automatically for a niri desktop profile.
+
+### Install only the desktop
+
+From an existing checkout, run as your normal user:
+
+```bash
+cd ~/dots
+ansible-playbook playbooks/desktop.yml --ask-become-pass
+```
+
+This installs the desktop packages and links the niri configuration, without
+pulling the checkout, reinstalling application profiles, uninstalling old
+desktops, changing SDDM, or restarting/logging out of the running session.
+It does not upgrade the system or refresh Pacman's databases; perform normal
+Arch system updates separately. No AUR builds are needed for this niri-only
+path; NiriMod is installed from its pinned Python source. Existing Hyprland/Caelestia files and installed packages remain in place.
+
+To deploy the files only, without package installation:
+
+```bash
+ansible-playbook playbooks/configs.yml -e '{"dotfiles_selected_apps":["niri"]}'
+```
+
+Files are linked individually, so conflicting regular files receive the normal
+archive treatment. This also installs the executable helpers from
+`config/niri/.local/bin/`; no manual copying is needed.
+
+After installation, choose when to log out and select **niri** in SDDM.
+Use the packaged `niri-session` entrypoint (also for a TTY launch), not a bare
+nested `niri` process: the companion services are tied to `niri.service`.
+Do not start Caelestia, Hypridle, Hyprpaper, or an extra bar from niri startup.
+The niri session starts its own Waybar, notification/idle/clipboard tools,
+polkit agent, network applet, and secrets integration. It does not enable them
+as global user autostarts for Plasma or Hyprland. Xwayland Satellite is managed
+by niri; do not launch a second copy manually.
+
+The desktop is dark and opaque with subtle rounded corners. Waybar sits at
+the bottom, with workspaces on the left, clock in the center, and tray,
+audio, and network controls on the right. The keyboard uses German layout,
+Caps Lock as Control, and Num Lock enabled. The configuration targets one
+monitor.
+
+### Keys and window behavior
+
+`Alt` is the primary window-management modifier; `Super` is the Windows key.
+No application-specific launch bindings are added beyond the launcher and Kitty.
+
+| Shortcut | Action |
+|---|---|
+| `Alt+H` / `Alt+L` | Focus the column left / right |
+| `Alt+Mouse wheel up` / `Alt+Mouse wheel down` | Scroll/focus the column left / right |
+| `Alt+J` / `Alt+K` | In overview: workspace down / up; otherwise cycle within the column with wrapping |
+| `Alt+Shift+H` / `Alt+Shift+L` | Move the whole column left / right |
+| `Alt+Shift+J` / `Alt+Shift+K` | Reorder the focused window down / up |
+| `Alt+1` … `Alt+9` | Focus named workspace `1` … `9`; these persist when empty |
+| `Alt+Shift+1` … `Alt+Shift+9` | Move the focused window to that named workspace without following it |
+| `Alt+D` | Switch to the previous workspace |
+| `Alt+Tab` | Toggle overview |
+| `Alt+Q` | Close the focused window |
+| `Alt+F` | Toggle floating |
+| `Alt+Ctrl+F` | Toggle fullscreen |
+| `Alt+M` | Maximize / full-width column |
+| `Alt+Plus` / `Alt+Minus` | Next larger / smaller column-width preset: 1/3, 1/2, 2/3, full width; clamp at the ends, never wrap |
+| `Alt+Ctrl+Plus` / `Alt+Ctrl+Minus` | Increase / decrease window height by 10% |
+| `Alt+C` | Center the column or floating window |
+| `Alt+T` | Toggle a tabbed column |
+| `Alt+Comma` / `Alt+Period` | Consume the top neighboring window from the left / right into the current column |
+| `Alt+Shift+Comma` / `Alt+Shift+Period` | Expel the focused window into a new column right / left |
+| `Alt+Shift+S` | Stash the focused window |
+| `Alt+S` | Restore the newest stashed window floating on the current workspace; hide it again if that restored window is focused |
+| `Alt+Space` | Open Fuzzel |
+| `Alt+Return` / `Super+Return` | Open Kitty |
+| `Super+E` | Open the default GUI file manager in the home directory |
+| `Super+L` | Lock |
+| `Super+V` | Open clipboard history |
+| `Super+Shift+S` | Open the screenshot UI |
+| `Shift+Print` | Screenshot the screen |
+| `Ctrl+Print` | Screenshot the window |
+| `Ctrl+Alt+Delete` | Open the confirmed session menu |
+| Media / brightness keys | Normal playback, volume, mute, and brightness controls; volume capped at 100% |
+
+New columns default to 2/3 width. Automatic centering is disabled: a newly
+focused off-screen column aligns to the edge in its direction of travel,
+within the configured gaps. This also applies when opening a window to the
+right of a full-width terminal. `Alt+C` still centers explicitly. Consuming a
+neighbor takes its top window, as niri's native consume action does, and keeps focus on
+the current window. Single-window columns are not expelled into a neighbor.
+The stash uses a named workspace, which remains visible in overview. Stash
+state is private to the running compositor and closed windows are discarded.
+
+### Launcher, graphical settings, and background
+
+Fuzzel is an application launcher, not a command shell. System actions are
+searchable applications: type `shutdown`/`ausschalten`, `reboot`/`neustart`,
+`logout`/`abmelden`, `lock`/`sperren`, or `suspend`/`standby`. These entries are
+visible only in niri and ask for confirmation before acting. `Ctrl+Alt+Delete`
+still opens the session menu.
+
+Search for **NiriMod** or **settings** to open the graphical compositor editor.
+It covers keyboard shortcuts, input devices, monitor layout, appearance,
+animations, and window rules. Configuration saves preserve the symlink and
+update its source in this checkout; its own validation checks changes before
+applying them. The desktop installer installs a pinned NiriMod revision into
+the normal user's local Python prefix. Clamped width steps follow the saved
+layout settings, including changed gaps and width presets. Audio settings are available through
+`pavucontrol` (also right-click the volume module); network connections through
+`nm-connection-editor` (also click the network module).
+
+Search for **Wallpaper** or **Hintergrund** to open the graphical image chooser.
+A bundled original landscape is the default. Selected image bytes are copied
+into the managed niri configuration, so the background survives deleting the
+original file and can travel with the dotfiles. `dots-niri-wallpaper --default`
+restores the bundled image.
+
+`Alt+Tab` shows niri's native overview at a smaller zoom: workspaces are vertical
+rows, while windows within each workspace remain horizontal columns. In the
+overview, `Alt+J/K` moves down/up between workspaces without closing the overview;
+`Alt+H/L` moves horizontally between columns. Outside the overview, `Alt+J/K`
+cycles through the column's windows indefinitely. Tab markers are six pixels
+thick and span the full width at the top of each tabbed column; niri currently
+cannot put window titles in these markers.
+
+### Locking, clipboard, and session helpers
+
+- `dots-niri-session` starts the niri-only companion services from compositor
+  startup; their lifetime follows `niri.service`.
+- `dots-niri-lock` locks through Swaylock. Idle locking occurs after **600
+  seconds**, and the monitors turn off after **900 seconds**. There is **no
+  automatic suspend**. Suspend uses a ready lock before sleeping; waking or
+  resuming turns the monitors back on.
+- `dots-niri-clipboard` opens a Fuzzel picker backed by Cliphist. Choosing an
+  entry copies it to the clipboard; it never types into the focused window.
+  Clipboard history is local persistent data; avoid copying secrets into it.
+- `dots-niri-session-menu` offers session actions. Suspend, logout, reboot,
+  and poweroff require confirmation; canceling does nothing.
+
+The secrets service uses existing GNOME Keyring D-Bus activation and PAM
+unlock; the niri session does not disable an existing per-user keyring.
+Automatic unlock depends on the login manager's PAM/keyring setup and matching
+login/keyring passwords; installing the service does not bypass its password.
+
+### Retain or return to the legacy backend
+
+KDE Plasma/SDDM and installed Hyprland/Caelestia remain available. No package
+removal, display-manager switch, or live-session restart is performed.
+
+```bash
+# Install/reapply only the legacy desktop:
+ansible-playbook playbooks/desktop.yml --ask-become-pass -e dotfiles_desktop=hyprland
+
+# Or choose it for a full/workstation bootstrap:
+DOTS_DESKTOP=hyprland bash ~/dots/bootstrap.sh workstation
+
+# Reapply existing Caelestia overrides only:
+ansible-playbook playbooks/configs.yml -e '{"dotfiles_selected_apps":["caelestia"]}'
+```
+
+The optional backend still installs Hyprland, Caelestia, and hyprmod and
+deploys the unchanged `config/caelestia` package. Select Hyprland or Plasma
+from SDDM when you next log in. `DOTS_DESKTOP=niri|hyprland` controls bootstrap;
+Ansible playbooks accept `-e dotfiles_desktop=niri|hyprland`. Server/custom
+profiles and Debian do not gain a graphical desktop implicitly.
+
+`Super+E` opens the user's default directory handler through GIO, which is
+Thunar (`thunar.desktop`) in the managed setup. The association lives in
+`~/.config/mimeapps.list`; `nnn` remains the terminal file manager on its own
+command and does not override GUI directory opening.
+
+## Kitty and Fish startup
+
+Kitty uses an opaque blue-gray background with a coordinated ANSI palette,
+selection, cursor, and tab colors. Its font, keyboard shortcuts, padding,
+and Fish shell remain unchanged. Reload existing Kitty windows with
+`Ctrl+Shift+F5`, or open a new window to use the current configuration.
+
+Fastfetch belongs only to the managed Fish greeting. It runs once per
+interactive shell, including a new nested interactive shell, and not in
+noninteractive commands. The old Caelestia greeting/banner is replaced by
+that managed function rather than starting a second Fastfetch from
+`config.fish`.
+
+## Arch update reminder in Herdr
+
+Starting or reattaching local Herdr from an interactive Fish terminal checks
+whether the last completed full Arch system upgrade is at least seven days
+old. Unknown update history also triggers a reminder. A small native Herdr
+popup shows:
+
+```sh
+sudo pacman -Syu
+# Optional, for AUR packages afterwards:
+yay -Sua
+```
+
+Nothing is executed or copied automatically. Press any key to dismiss the
+popup; it then stays quiet for the rest of that calendar day. A recent full
+upgrade suppresses it, while a single-package install or interrupted upgrade
+does not count as a successful system update. The startup check is local and
+does not refresh package databases or contact repositories.
+
+The reminder does not run for Herdr help/API/subcommands, remote connections,
+noninteractive commands, non-Arch systems, or WSL. Herdr's downloaded binary
+remains unchanged; the managed Fish entrypoint handles normal local launches
+and reattachments, including an already running persistent server.
+
 ## Native Debian server compatibility
 
 The Debian server playbook reuses the shared configurations rather than
@@ -669,6 +880,7 @@ renames. Recheck these internal hooks when upgrading the pinned plugin version.
 | `starship` | `config/starship/.config/starship.toml` | `~/.config/starship.toml` | |
 | `herdr` | `config/herdr/.config/` | `~/.config/herdr/`, `~/.config/herdr-automatic-rename/` | Herdr config, bundled `vim-herdr-navigation` and `focus-history`, compact tab-name settings; deployment installs `herdr-automatic-rename` v0.13.0; downloads and runtime state are not managed files |
 | `omp` | `config/omp/.omp/config.yml` | `~/.omp/config.yml` | German speech-to-text enabled |
+| `niri` | `config/niri/` | `~/.config/` and `~/.local/bin/` | Niri, Waybar, Fuzzel, Mako, lock/idle, portals, session units, and helpers; automatic with niri desktop profiles or explicit config-only selection |
 | `caelestia` | `config/caelestia/.config/caelestia/` | `~/.config/caelestia/` | `hypr-user.lua` (keybinds/config) + `hypr-vars.lua` (app overrides) + `shell.json` (launcher `vimKeybinds` enabled: Ctrl+J/N down, Ctrl+K/P up in launcher); applied when the profile enables Caelestia |
 
 ## Not managed (yet)
@@ -685,12 +897,14 @@ renames. Recheck these internal hooks when upgrading the pinned plugin version.
   Applied whenever the profile enables Caelestia (independent of the app
   catalog). Omarchy-specific bindings (Omarchy menu, webapp bindings,
   1Password) are documented as not ported inside `hypr-user.lua`.
-- **`waybar`, `i3`, `wezterm`** — legacy from the previous desktop; they are
-  not part of the Hyprland/Caelestia target.
+- **Standalone `config/waybar`, `i3`, `wezterm`** — retained legacy files.
+  Niri's active Waybar configuration belongs to `config/niri`, not the
+  standalone legacy Waybar package.
 
 ## Adding an application configuration
 
 1. Create `config/<app-id>/` with the files in the target layout (see the
-   convention above). `<app-id>` must match a catalog entry in
-   `group_vars/Archlinux.yml`.
+   convention above). Application IDs match the catalog in
+   `group_vars/Archlinux.yml`; desktop bundles such as `niri` are additionally
+   selected by the desktop profile or explicitly by the config-only playbook.
 2. Add a row to the table above.
